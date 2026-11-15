@@ -1,0 +1,20 @@
+# Module-specific ignores live in backend/.gitignore and frontend/.gitignore.
+
+### IDEs ###
+.idea/
+*.iml
+*.iws
+*.ipr
+.vscode/
+.settings/
+.project
+.classpath
+
+### OS ###
+.DS_Store
+Thumbs.db
+
+### Env ###
+.env
+.env.*
+!.env.example

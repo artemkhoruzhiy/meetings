@@ -1,0 +1,27 @@
+# Meetings
+
+Video meetings management app.
+
+| Part | Stack |
+|---|---|
+| `backend/` | Java 25, Spring Boot 4.1, Spring Data JPA, Flyway, PostgreSQL, WebSocket (STOMP), springdoc OpenAPI |
+| `frontend/` | React 19, TypeScript, Vite, TanStack Query, React Router, Tailwind CSS, Vitest |
+| Infra | Docker Compose: PostgreSQL 17, LiveKit (video) |
+
+## Prerequisites
+
+JDK 25, Node 22+, Docker.
+
+## Run locally
+
+```sh
+docker compose up -d                 # Postgres on :5432, LiveKit on :7880
+
+cd backend && ./mvnw spring-boot:run # API on :8080
+cd frontend && npm install && npm run dev   # UI on :5173, proxies /api and /ws to :8080
+```
+
+- API docs (Swagger UI): http://localhost:8080/swagger-ui.html
+- Health: http://localhost:8080/actuator/health
+
+Backend config is overridable via env vars: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `CORS_ALLOWED_ORIGINS`.

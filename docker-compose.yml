@@ -1,0 +1,25 @@
+# Local development infrastructure. The backend and frontend run on the host (mvnw / npm).
+services:
+  postgres:
+    image: postgres:17
+    environment:
+      POSTGRES_DB: meetings
+      POSTGRES_USER: meetings
+      POSTGRES_PASSWORD: meetings
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  # Media server for in-app video calls. Dev mode uses API key "devkey" / secret "secret".
+  # Not yet wired into the backend.
+  livekit:
+    image: livekit/livekit-server:latest
+    command: --dev --bind 0.0.0.0
+    ports:
+      - "7880:7880"
+      - "7881:7881"
+      - "7882:7882/udp"
+
+volumes:
+  pgdata:
