@@ -11,6 +11,8 @@ npm run test:watch                                       # Vitest watch mode
 npx vitest run src/features/meetings/MeetingsPage.test.tsx        # one file
 npx vitest run -t "renders meetings returned by the API"          # one test by name
 npm run lint                                             # oxlint (config in .oxlintrc.json)
+npm run format                                           # Prettier, write
+npm run format:check                                     # Prettier, check only
 npm run build                                            # tsc -b type check, then production build to dist/
 ```
 
@@ -37,6 +39,7 @@ Import across folders with the `@/` alias (for `src/`), e.g. `@/api/meetings`.
 - **Styling.** Tailwind CSS v4 via `@tailwindcss/vite`. There is no `tailwind.config.js`; configuration lives in CSS (`src/index.css`).
 - **TypeScript rules.** `erasableSyntaxOnly` is on, so TS `enum`s, `namespace`s and constructor parameter properties are not allowed. Use union types, `as const` objects and explicit fields instead. `noUnusedLocals` and `noUnusedParameters` are also on.
 - **Named exports** for components and hooks; no default exports.
+- **Formatting.** Prettier (`.prettierrc.json`: no semicolons, single quotes, width 120). The Claude Code hook runs it on every edited file under `frontend/`.
 
 ## UI library: HeroUI v3 (planned)
 

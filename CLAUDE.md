@@ -54,6 +54,12 @@ Edit the existing text so it describes how the project works now; don't add a ch
 ## Repository conventions
 
 - The default branch is `main`.
+- **Auto-formatting hook.** `.claude/settings.json` has a PostToolUse hook on `Write|Edit|MultiEdit` that runs `.claude/hooks/format.mjs`. It formats each edited file:
+  - files under `frontend/` with Prettier, using the binary in `frontend/node_modules` (so run `npm install` first)
+  - `.java` files under `backend/` with Spotless, via `mvnw -o spotless:apply` on that one file (about 4–8 seconds, offline, so the Spotless dependencies must already be in `~/.m2`)
+  - nothing else
+
+  The hook never blocks an edit. If formatting fails, the error is passed back as context. After an edit, the file on disk may differ from what was written, so re-read it before another edit to a reformatted region.
 - `.gitattributes` stores text files with LF line endings and `.cmd`/`.bat` files with CRLF. Keep `mvnw` with LF or it breaks on Unix.
 - Project agent skills (e.g. `heroui-react`, `java-springboot`, `git-commit`) are installed into `.agents/skills/`, with sources and hashes pinned in `skills-lock.json`. Each `.claude/skills/<name>` is a local symlink to `.agents/skills/<name>`. Git records the symlinked files as a second copy rather than as links, so a fresh clone has two copies that nothing keeps in sync. Don't edit skill files by hand; reinstall a skill to update it.
 
