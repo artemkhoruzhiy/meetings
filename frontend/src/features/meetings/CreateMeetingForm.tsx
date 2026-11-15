@@ -31,11 +31,23 @@ export function CreateMeetingForm() {
       </label>
       <label className="block text-sm">
         Starts
-        <input className={input} type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} required />
+        <input
+          className={input}
+          type="datetime-local"
+          value={startsAt}
+          onChange={(e) => setStartsAt(e.target.value)}
+          required
+        />
       </label>
       <label className="block text-sm">
         Ends
-        <input className={input} type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} required />
+        <input
+          className={input}
+          type="datetime-local"
+          value={endsAt}
+          onChange={(e) => setEndsAt(e.target.value)}
+          required
+        />
       </label>
       {createMeeting.error && <p className="text-sm text-red-600">{createMeeting.error.message}</p>}
       <button
