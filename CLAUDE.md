@@ -29,11 +29,33 @@ Docker is not installed on the current dev machine. Backend and frontend tests d
 - **URLs.** The frontend always calls relative `/api/...` and `/ws`. The Vite dev proxy forwards them to :8080. The backend's allowed CORS origins (`CORS_ALLOWED_ORIGINS`, default `http://localhost:5173`) must include wherever the frontend is served from.
 - **Time.** The API exchanges ISO-8601 UTC instants (`Instant` on the backend, ISO strings on the frontend). Converting to local time is the frontend's job.
 
+## Keeping documentation current
+
+After any change to the project's architecture, update the documentation in the same change, before reporting the work as done. Architecture changes include:
+
+- adding, removing or upgrading a framework, library or tool that changes how code is written, built, run or tested (e.g. installing HeroUI, adding Spring Security, replacing H2)
+- a new or changed module, top-level package or `src/` folder, or a new layering or code-organisation pattern
+- a change to a cross-cutting contract: API shape conventions, error format, auth, URLs and ports, environment variables, time handling
+- new infrastructure (a Compose service, a database, a message broker) or a change to how the stack is run
+- a new, renamed or removed command (build, test, lint, run)
+- implementing anything listed under "Not yet implemented"
+
+Update whichever of these files the change affects:
+
+| File | Covers |
+|---|---|
+| `CLAUDE.md` (this file) | Monorepo layout, running the stack, cross-cutting contracts, repo conventions, "Not yet implemented" |
+| `backend/CLAUDE.md` | Backend commands, package structure, conventions, database, real-time, tests |
+| `frontend/CLAUDE.md` | Frontend commands, `src/` structure, conventions, UI library, tests |
+| `README.md` | Human-facing stack table, prerequisites, how to run locally |
+
+Edit the existing text so it describes how the project works now; don't add a changelog. Remove anything that is no longer true, including items in "Not yet implemented" once they exist. Check versions and commands against the project (`pom.xml`, `package.json`, a test run) instead of writing them from memory. Routine feature work that follows the existing patterns, such as a new endpoint or page, does not need documentation changes.
+
 ## Repository conventions
 
 - The default branch is `main`.
 - `.gitattributes` stores text files with LF line endings and `.cmd`/`.bat` files with CRLF. Keep `mvnw` with LF or it breaks on Unix.
-- `.claude/skills/heroui-react/` is a project skill installed from `heroui-inc/heroui` (tracked in `skills-lock.json`). `.agents/skills/` is an identical copy for other agents. Don't edit these by hand; reinstall them to update.
+- Project agent skills (e.g. `heroui-react`, `java-springboot`, `git-commit`) are installed into `.agents/skills/`, with sources and hashes pinned in `skills-lock.json`. Each `.claude/skills/<name>` is a local symlink to `.agents/skills/<name>`. Git records the symlinked files as a second copy rather than as links, so a fresh clone has two copies that nothing keeps in sync. Don't edit skill files by hand; reinstall a skill to update it.
 
 ## Not yet implemented
 
