@@ -4,49 +4,39 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Overview
 
-Monorepo for a video meetings management app: Spring Boot API in `backend/`, React SPA in `frontend/`, local infrastructure in `docker-compose.yml` (PostgreSQL, LiveKit). The two apps build independently; there is no root build tool.
+Monorepo for a video meetings management app. Each part has its own CLAUDE.md with stack-specific commands and conventions:
 
-## Commands
+- `backend/`: Spring Boot 4.1 REST + WebSocket API on Java 25. See `backend/CLAUDE.md`.
+- `frontend/`: React 19 + TypeScript SPA built with Vite. See `frontend/CLAUDE.md`.
+- `docker-compose.yml`: local infrastructure only (PostgreSQL 17 on :5432, LiveKit on :7880). Both apps run on the host, not in containers.
 
-Backend (run from `backend/`, uses the Maven wrapper; JDK 25 required):
+The two apps build independently; there is no root build tool. Run commands from inside `backend/` or `frontend/`.
 
-```sh
-./mvnw spring-boot:run                      # needs Postgres from `docker compose up -d`
-./mvnw test                                 # all tests (H2, no Docker needed)
-./mvnw test -Dtest=MeetingControllerTest    # one class; append #methodName for one method
-./mvnw clean test                           # use after renaming/moving test resources (stale copies in target/ are picked up otherwise)
-```
-
-Frontend (run from `frontend/`):
+## Running the whole stack
 
 ```sh
-npm run dev                  # Vite dev server on :5173
-npm test                     # Vitest, single run
-npx vitest run src/features/meetings/MeetingsPage.test.tsx   # one file; add -t "name" for one test
-npm run lint                 # oxlint
-npm run build                # tsc -b type check + production build
+docker compose up -d                          # from repo root
+cd backend && ./mvnw spring-boot:run          # :8080
+cd frontend && npm run dev                    # :5173
 ```
 
-## Architecture
+Docker is not installed on the current dev machine. Backend and frontend tests do not need it, but running the backend does (it needs Postgres).
 
-**Backend (`org.example.meetings`)** is organised package-by-feature. Each feature package (e.g. `meeting/`) holds its entity, repository, service, controller and a `*Dtos` class of request/response records. Controllers take and return DTOs only; JPA entities do not leave the service layer. Cross-cutting code lives in `config/` (CORS, WebSocket) and `common/` (exceptions plus `GlobalExceptionHandler`, which turns them into RFC 9457 `ProblemDetail` responses).
+## Cross-cutting contracts
 
-- **Schema is owned by Flyway** (`src/main/resources/db/migration`, `V<n>__desc.sql`). Hibernate runs with `ddl-auto: validate`, so every entity change needs a matching migration or startup fails. Never edit an applied migration; add a new one.
-- **Tests** run with `@ActiveProfiles("test")`, which swaps in H2 in PostgreSQL mode (`src/test/resources/application-test.yml`). Flyway migrations run against H2 too, so keep SQL portable or the tests break.
-- **Real-time:** STOMP over WebSocket at `/ws`; clients subscribe to `/topic/**` and send to `/app/**` (simple in-memory broker).
-- CORS origins come from `app.cors.allowed-origins` and are shared by REST (`/api/**`) and WebSocket config.
-- OpenAPI spec is served at `/api-docs`, with Swagger UI at `/swagger-ui.html`.
+- **API contract.** The backend `*Dtos` records are the source of truth. The frontend mirrors them by hand in `frontend/src/api/*.ts`, so any change to a request or response shape must update both sides in the same change. OpenAPI codegen from `/api-docs` is planned and will replace the hand-written types.
+- **Errors.** The backend returns RFC 9457 problem details. The frontend `ApiError` reads the `detail` field, so new backend error handling should keep using `ProblemDetail`.
+- **URLs.** The frontend always calls relative `/api/...` and `/ws`. The Vite dev proxy forwards them to :8080. The backend's allowed CORS origins (`CORS_ALLOWED_ORIGINS`, default `http://localhost:5173`) must include wherever the frontend is served from.
+- **Time.** The API exchanges ISO-8601 UTC instants (`Instant` on the backend, ISO strings on the frontend). Converting to local time is the frontend's job.
 
-**Frontend (`frontend/src`)**:
+## Repository conventions
 
-- `app/` holds the app shell: providers (`App.tsx`), routes (`router.tsx`) and `Layout`.
-- `api/` holds all backend access. `client.ts` is the single fetch wrapper; it prefixes `/api` and throws `ApiError` carrying the problem-detail `detail`. Each resource module (e.g. `meetings.ts`) exports TS types plus TanStack Query hooks; components use these hooks, never `fetch` directly.
-- `features/<name>/` holds pages and components for each domain area.
-- `@/` is an alias for `src/`.
-- In dev, Vite proxies `/api` and `/ws` to `localhost:8080`, so the frontend always uses relative URLs.
-- TS types in `api/*.ts` are hand-written mirrors of the backend `*Dtos` records. Keep them in sync until OpenAPI codegen replaces them.
-- `tsconfig` enables `erasableSyntaxOnly`, which rules out TS parameter properties, enums and namespaces.
+- The default branch is `main`.
+- `.gitattributes` stores text files with LF line endings and `.cmd`/`.bat` files with CRLF. Keep `mvnw` with LF or it breaks on Unix.
+- `.claude/skills/heroui-react/` is a project skill installed from `heroui-inc/heroui` (tracked in `skills-lock.json`). `.agents/skills/` is an identical copy for other agents. Don't edit these by hand; reinstall them to update.
 
 ## Not yet implemented
 
-Authentication (Spring Security, OAuth2/OIDC) and LiveKit integration (token issuing via the LiveKit Java server SDK, `@livekit/components-react` on the frontend). The LiveKit container is present in Compose but is not used by any code yet.
+- Authentication: Spring Security with OAuth2/OIDC. The identity provider is not chosen yet.
+- LiveKit video: the backend will issue room tokens via the LiveKit Java server SDK, and the frontend will use `@livekit/components-react`. The LiveKit container is in Compose but no code uses it.
+- HeroUI v3 is the chosen UI library but is not installed yet. The UI currently uses plain Tailwind.
