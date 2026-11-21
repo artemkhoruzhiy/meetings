@@ -20,13 +20,15 @@ cd backend && ./mvnw spring-boot:run          # :8080
 cd frontend && npm run dev                    # :5173
 ```
 
-Docker is not installed on the current dev machine. Backend and frontend tests do not need it, but running the backend does (it needs Postgres).
+Backend and frontend tests do not need Docker, but running the backend does (it needs Postgres). To start only the database: `docker compose up -d postgres`.
 
 ## Cross-cutting contracts
 
 - **API contract.** The backend `*Dtos` records are the source of truth. The frontend mirrors them by hand in `frontend/src/api/*.ts`, so any change to a request or response shape must update both sides in the same change. OpenAPI codegen from `/api-docs` is planned and will replace the hand-written types.
-- **Errors.** The backend returns RFC 9457 problem details. The frontend `ApiError` reads the `detail` field, so new backend error handling should keep using `ProblemDetail`.
+- **Errors.** The backend returns RFC 9457 problem details. The frontend `ApiError` reads the `detail` field, so new backend error handling should keep using `ProblemDetail`. A 400 from Bean Validation also carries `errors`, a map of request field name to message (`{"login": "Enter a login"}`). The frontend exposes it as `ApiError.fieldErrors` and shows each message under its form field, so validation messages must be written for end users.
 - **URLs.** The frontend always calls relative `/api/...` and `/ws`. The Vite dev proxy forwards them to :8080. The backend's allowed CORS origins (`CORS_ALLOWED_ORIGINS`, default `http://localhost:5173`) must include wherever the frontend is served from.
+- **Auth.** `POST /api/auth/register` (`{login, password}`) returns 201 with the user, or 409 if the login is taken. The backend strips surrounding whitespace from `login` on register and login. `POST /api/auth/login` returns `{token, tokenType: "Bearer", expiresAt}`. The token is an HS256 JWT with `sub` = login and `uid` = user id, signed with `JWT_SECRET` and valid for `JWT_TTL` (default `1h`). Bad credentials return 401 with the same `detail` whether the login exists or not. Every other `/api/**` call needs `Authorization: Bearer <token>` and otherwise gets 401 with a problem-details body. `GET /api/auth/me` returns the token's owner. Public without a token: `POST /api/auth/register`, `POST /api/auth/login`, `/actuator/health`, `/api-docs`, Swagger UI and the `/ws` handshake. The frontend stores the token in localStorage and drops it on any 401.
+- **Ownership.** User data is scoped to the token's `uid`. `/api/meetings` lists, fetches and creates only the caller's meetings. Another user's resource answers 404, exactly like a missing one, so ids can't be probed.
 - **Time.** The API exchanges ISO-8601 UTC instants (`Instant` on the backend, ISO strings on the frontend). Converting to local time is the frontend's job.
 
 ## Keeping documentation current
@@ -65,6 +67,7 @@ Edit the existing text so it describes how the project works now; don't add a ch
 
 ## Not yet implemented
 
-- Authentication: Spring Security with OAuth2/OIDC. The identity provider is not chosen yet.
+- WebSocket authentication. The `/ws` handshake is public and STOMP frames are not checked for a token yet.
+- Roles and sharing. Each meeting belongs to the user who created it and only that user can see it; there are no roles, participants or shared meetings yet.
+- Token refresh and revocation. Tokens can't be renewed or revoked before they expire, and logging out only discards the token in the browser.
 - LiveKit video: the backend will issue room tokens via the LiveKit Java server SDK, and the frontend will use `@livekit/components-react`. The LiveKit container is in Compose but no code uses it.
-- HeroUI v3 is the chosen UI library but is not installed yet. The UI currently uses plain Tailwind.

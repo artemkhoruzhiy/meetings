@@ -29,13 +29,21 @@ public class Meeting {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** The user who created the meeting. Kept as an id so the meeting feature doesn't load users. */
+    @Column(name = "owner_id", nullable = false, updatable = false)
+    private UUID ownerId;
+
     protected Meeting() {}
 
-    public Meeting(String title, String description, Instant startsAt, Instant endsAt) {
+    public Meeting(UUID ownerId, String title, String description, Instant startsAt, Instant endsAt) {
+        if (ownerId == null) {
+            throw new IllegalArgumentException("Meeting must have an owner");
+        }
         if (!endsAt.isAfter(startsAt)) {
             throw new IllegalArgumentException("Meeting must end after it starts");
         }
         this.id = UUID.randomUUID();
+        this.ownerId = ownerId;
         this.title = title;
         this.description = description;
         this.startsAt = startsAt;
@@ -65,5 +73,9 @@ public class Meeting {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public UUID getOwnerId() {
+        return ownerId;
     }
 }

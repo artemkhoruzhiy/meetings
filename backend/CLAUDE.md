@@ -8,7 +8,8 @@ Spring Boot 4.1.2 on Java 25, built with the Maven wrapper. See the root `CLAUDE
 ./mvnw spring-boot:run                                   # :8080, needs Postgres (docker compose up -d at repo root)
 ./mvnw test                                              # all tests, uses H2, no Docker needed
 ./mvnw test -Dtest=MeetingControllerTest                 # one class
-./mvnw test -Dtest=MeetingControllerTest#createsAndFetchesMeeting   # one method
+./mvnw test -Dtest=AuthorizationTest#rejectsExpiredToken            # one method
+./mvnw test -Dtest='MeetingControllerTest$GetById'                   # one @Nested group
 ./mvnw clean test                                        # after renaming or moving resources
 ./mvnw package                                           # jar in target/
 ./mvnw spotless:apply                                    # format all Java (palantir-java-format, unused imports removed, imports ordered)
@@ -26,8 +27,20 @@ Useful endpoints while the app runs: `/swagger-ui.html`, `/api-docs` (OpenAPI JS
 Code is in `org.example.meetings`, organised by feature:
 
 - `<feature>/` (e.g. `meeting/`) holds the entity, `*Repository`, `*Service`, `*Controller` and a `*Dtos` final class containing nested request/response `record`s.
-- `config/` holds framework config: `WebConfig` (CORS for `/api/**`) and `WebSocketConfig` (STOMP).
+- `auth/` holds the `User` entity, registration, login and `/me` (`AuthService` issues JWTs), and `JwtProperties` (`app.jwt.*`).
+- `config/` holds framework config: `WebConfig` (CORS for `/api/**`), `WebSocketConfig` (STOMP), `SecurityConfig` (filter chain, BCrypt `PasswordEncoder`, HS256 `JwtEncoder`/`JwtDecoder`) and `ProblemDetailAuthenticationEntryPoint`.
 - `common/` holds shared exceptions and `GlobalExceptionHandler`.
+
+## Auth
+
+Spring Security runs as a stateless OAuth2 resource server (`spring-boot-starter-security` + `spring-boot-starter-oauth2-resource-server`). The app issues its own HS256 JWTs on login and validates them on every request, checking the signature, expiry and issuer, with no external identity provider. CSRF, sessions, form login and HTTP Basic are off.
+
+- **Public routes** are listed in `SecurityConfig.securityFilterChain`; everything else requires a valid token. When adding a public endpoint, add it there and cover it in `AuthorizationTest`.
+- **Current user.** In a controller, take `@AuthenticationPrincipal Jwt jwt` and pass `CurrentUser.id(jwt)` (the `uid` claim) to the service. The `sub` claim is the login.
+- **Ownership.** Owned entities store an `ownerId` UUID column (a foreign key to `users`, not a JPA relation). Services take the owner id as a parameter and query by it (`findByIdAndOwnerId`), so another user's row is a `NotFoundException`, never a 403.
+- **401s.** Errors raised in the filter chain never reach `GlobalExceptionHandler`. `ProblemDetailAuthenticationEntryPoint` writes their problem-details body and the `WWW-Authenticate: Bearer` header, with fixed messages that don't leak why a token was rejected.
+
+Passwords are 8 to 72 characters, because BCrypt ignores anything past 72 bytes. The signing key comes from `JWT_SECRET`, must be at least 32 bytes, and is checked at startup.
 
 When adding a feature, copy the `meeting/` layout instead of creating layer-wide packages (`controllers/`, `services/`).
 
@@ -36,16 +49,17 @@ When adding a feature, copy the `meeting/` layout instead of creating layer-wide
 - **DTO boundary.** Controllers accept and return only DTO records. Services map entities to DTOs (`MeetingResponse.from(entity)`). Entities never reach the web layer, and `spring.jpa.open-in-view` is off, so lazy loading outside a transaction fails.
 - **Transactions.** Services are `@Transactional(readOnly = true)` at class level. Write methods are annotated `@Transactional`.
 - **Entities.** Each entity has a protected no-arg constructor for JPA and a public constructor that enforces invariants (e.g. the end must be after the start). IDs are app-generated `UUID`s and timestamps are `Instant`. There are no public setters; add intention-revealing methods instead.
-- **Validation.** Shape checks use Bean Validation annotations on the request records, with `@Valid` in the controller. Business rules are enforced in entities and services and throw `IllegalArgumentException`, which the handler turns into a 400.
-- **Errors.** Throw `NotFoundException` (404) or `IllegalArgumentException` (400). For new error types, add a handler in `GlobalExceptionHandler` that returns a `ProblemDetail`. Don't build error bodies in controllers.
+- **Validation.** Shape checks use Bean Validation annotations on the request records, with `@Valid` in the controller. Give each annotation a user-facing `message` (e.g. `@NotBlank(message = "Enter a login")`): `GlobalExceptionHandler` returns a 400 whose `errors` property maps each invalid field to its first message, and the frontend shows it under that field. Business rules are enforced in entities and services and throw `IllegalArgumentException`, which the handler turns into a 400.
+- **Errors.** Throw `NotFoundException` (404), `ConflictException` (409), `UnauthorizedException` (401) or `IllegalArgumentException` (400). For new error types, add a handler in `GlobalExceptionHandler` that returns a `ProblemDetail`. Don't build error bodies in controllers.
 - **Dependency injection.** Use constructor injection only, with no `@Autowired` on fields (tests excepted).
-- **POST** endpoints return `201` with a `Location` header (see `MeetingController.create`).
+- **POST** endpoints return `201` with a `Location` header (see `MeetingController.create`). The exception is `/api/auth/register`, which has no user resource to point to.
 
 ## Database
 
 - Flyway owns the schema: `src/main/resources/db/migration/V<n>__<description>.sql`. Hibernate runs with `ddl-auto: validate`, so every entity change needs a new migration or startup fails. Never modify a migration that has already been applied.
 - Migrations also run on H2 (in PostgreSQL mode) in tests. Stick to SQL that both support, or tests break even though Postgres would accept it.
 - Connection settings come from the environment: `DB_URL`, `DB_USER`, `DB_PASSWORD` (the defaults match `docker-compose.yml`).
+- Tests share one in-memory H2 database for the whole run, so tests must not depend on a clean table. Use unique values instead, e.g. `AuthTestSupport.uniqueLogin()`.
 
 ## Real-time
 
@@ -54,4 +68,5 @@ STOMP over WebSocket at `/ws`, using the in-memory simple broker. Clients subscr
 ## Tests
 
 - Integration tests use `@SpringBootTest` + `@AutoConfigureMockMvc` + `@ActiveProfiles("test")`. Every Spring context test needs the `test` profile, because without it the app tries to connect to Postgres.
+- Calls to protected endpoints need a token. Get a real one with `AuthTestSupport.obtainToken(mvc)`, which registers and logs in, and attach it with `.with(bearer(token))` (see `MeetingControllerTest`).
 - In Spring Boot 4 the test auto-config packages have moved. For example, `AutoConfigureMockMvc` is now in `org.springframework.boot.webmvc.test.autoconfigure`, and each starter has a matching `*-test` starter.

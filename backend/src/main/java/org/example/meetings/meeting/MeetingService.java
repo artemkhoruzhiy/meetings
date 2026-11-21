@@ -8,6 +8,7 @@ import org.example.meetings.meeting.MeetingDtos.MeetingResponse;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+/** Every operation is scoped to one user: nobody can see or touch another user's meetings. */
 @Service
 @Transactional(readOnly = true)
 public class MeetingService {
@@ -18,22 +19,24 @@ public class MeetingService {
         this.repository = repository;
     }
 
-    public List<MeetingResponse> list() {
-        return repository.findAllByOrderByStartsAtAsc().stream()
+    public List<MeetingResponse> list(UUID ownerId) {
+        return repository.findAllByOwnerIdOrderByStartsAtAsc(ownerId).stream()
                 .map(MeetingResponse::from)
                 .toList();
     }
 
-    public MeetingResponse get(UUID id) {
+    /** Another user's meeting is reported as not found, so its existence isn't revealed. */
+    public MeetingResponse get(UUID ownerId, UUID id) {
         return repository
-                .findById(id)
+                .findByIdAndOwnerId(id, ownerId)
                 .map(MeetingResponse::from)
                 .orElseThrow(() -> new NotFoundException("Meeting " + id + " not found"));
     }
 
     @Transactional
-    public MeetingResponse create(CreateMeetingRequest request) {
-        var meeting = new Meeting(request.title(), request.description(), request.startsAt(), request.endsAt());
+    public MeetingResponse create(UUID ownerId, CreateMeetingRequest request) {
+        var meeting =
+                new Meeting(ownerId, request.title(), request.description(), request.startsAt(), request.endsAt());
         return MeetingResponse.from(repository.save(meeting));
     }
 }

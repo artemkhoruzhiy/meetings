@@ -20,11 +20,14 @@ npm run build                                            # tsc -b type check, th
 
 ## Structure (`src/`)
 
-- `app/` holds the app shell: `App.tsx` (providers such as the QueryClient), `router.tsx` (route table) and `Layout.tsx` (nav plus `<Outlet />`).
+- `app/` holds the app shell: `App.tsx` (providers such as the QueryClient), `router.tsx` (route table), `RequireAuth.tsx` (route guard) and `Layout.tsx` (nav with the current user and a log-out button, plus `<Outlet />`).
 - `api/` holds all backend communication.
-  - `client.ts` provides `api<T>(path, init)`, the only place that calls `fetch`. It prefixes `/api`, sets JSON headers, and throws `ApiError(status, detail)` built from the backend's problem-details body. Auth headers will be added here.
+  - `client.ts` provides `api<T>(path, init)`, the only place that calls `fetch`. It prefixes `/api`, sets JSON headers, adds `Authorization: Bearer <token>` when a token is stored, clears the token on a 401, and throws `ApiError(status, detail, fieldErrors)` built from the backend's problem-details body (`fieldErrors` is its `errors` map, empty when absent).
+  - `token.ts` stores the JWT and its expiry in localStorage (`getToken`, `setToken`, `clearToken`). `useIsAuthenticated()` re-renders on login, logout or a rejected token, which is how the guard sends users back to `/login`.
+  - `auth.ts` holds `useLogin`, `useRegister` (registers only; `RegisterPage` then logs in, and sends the user to `/login` if only that step fails), `useCurrentUser` (`/auth/me`) and `useLogout`, which clears the token and the whole query cache.
   - `<resource>.ts` holds the TS types mirroring the backend DTOs, a query-key object, and `useX` / `useCreateX` TanStack Query hooks.
 - `features/<area>/` holds pages and components for one domain area, with tests next to them (`*.test.tsx`).
+  - `features/auth/` holds `LoginPage` and `RegisterPage`, which share `AuthShell` (page frame, tab title, redirect when already logged in), `PasswordField` (show/hide toggle) and `toFormErrors`, which turns a failed request into field-level and form-level messages for HeroUI's `Form validationErrors`.
 - `test/setup.ts` holds Vitest setup (jest-dom matchers).
 
 Import across folders with the `@/` alias (for `src/`), e.g. `@/api/meetings`.
@@ -35,16 +38,33 @@ Import across folders with the `@/` alias (for `src/`), e.g. `@/api/meetings`.
 - **Server state vs UI state.** Server data lives in TanStack Query; don't copy it into `useState`. Local `useState` is for form and UI state only.
 - **Types.** Types in `api/*.ts` mirror the backend `*Dtos` records by hand. If a backend DTO changes, update its mirror in the same change.
 - **Dates.** The API sends and receives ISO UTC strings. Convert at the edges: format with `Intl.DateTimeFormat` for display, and use `new Date(local).toISOString()` when sending.
-- **Routing.** Use React Router v8 imported from `react-router` (not `react-router-dom`), with a data router built with `createBrowserRouter`. Register new pages in `app/router.tsx` as children of `Layout`.
-- **Styling.** Tailwind CSS v4 via `@tailwindcss/vite`. There is no `tailwind.config.js`; configuration lives in CSS (`src/index.css`).
+- **Routing.** Use React Router v8 imported from `react-router` (not `react-router-dom`), with a data router built with `createBrowserRouter`. Register new pages in `app/router.tsx` as children of `Layout`, which sits inside `RequireAuth`, so pages require login by default. `/login` and `/register` are the only routes outside the guard. They pass `{from, notice, login}` to each other in router state (`authLocationState.ts`).
+- **Styling.** Tailwind CSS v4 via `@tailwindcss/vite`. There is no `tailwind.config.js`; configuration lives in CSS (`src/index.css`), which imports `tailwindcss` and then `@heroui/styles`. Keep that order.
 - **TypeScript rules.** `erasableSyntaxOnly` is on, so TS `enum`s, `namespace`s and constructor parameter properties are not allowed. Use union types, `as const` objects and explicit fields instead. `noUnusedLocals` and `noUnusedParameters` are also on.
 - **Named exports** for components and hooks; no default exports.
 - **Formatting.** Prettier (`.prettierrc.json`: no semicolons, single quotes, width 120). The Claude Code hook runs it on every edited file under `frontend/`.
 
-## UI library: HeroUI v3 (planned)
+## UI library: HeroUI v3
 
-HeroUI v3 (`@heroui/react`) is the chosen component library but is not installed yet. Its requirements (React 19 or newer, Tailwind 4 or newer) are already met. Before writing HeroUI code, use the `heroui-react` project skill, which fetches the current v3 docs. The v3 API differs a lot from v2/NextUI examples found online. Prefer its date and time components (built on `@internationalized/date`) for meeting scheduling over native inputs.
+HeroUI v3 (`@heroui/react` and `@heroui/styles`, 3.2) is installed and its styles are loaded globally from `src/index.css`. No provider is needed. Existing pages still use plain Tailwind elements; use HeroUI components for new UI and when touching old UI. Components are compound (`<Card><Card.Header>…`), use semantic variants (`primary`, `secondary`, `danger`, …) rather than raw colours, and take `onPress` rather than `onClick`. Theme colours are `oklch` CSS variables (`--accent`, `--background`, …) that can be overridden in `src/index.css`. It already overrides the light theme's `--field-border`, `--field-border-width`, `--accent` and `--danger`, because HeroUI's defaults fail WCAG AA contrast (invisible field borders, white-on-accent and danger text below 4.5:1); keep new overrides at AA. Form fields use `TextField` + `Label` + `Input` + `Description` + `FieldError` inside a `Form`, with `validate` for client-side messages and `validationErrors` for server ones (see `features/auth/`). Before writing HeroUI code, use the `heroui-react` project skill, which fetches the current v3 docs. The v3 API differs a lot from v2/NextUI examples found online. Prefer its date and time components (built on `@internationalized/date`) for meeting scheduling over native inputs.
+
+## Checking UI changes
+
+After any change that affects how the UI looks or behaves (a page, component, style, theme variable or form), check it visually with the `ui-ux-pro-max` project skill before reporting the work as done. Passing tests and a clean build are not enough.
+
+Do the check through the Playwright MCP server (configured in `.mcp.json`, tools `mcp__playwright__*`). Don't use other browsers (Claude in Chrome, the built-in browser pane) or ad-hoc Playwright scripts for it. If the Playwright MCP server isn't available, say so in your report instead of skipping the check silently.
+
+1. Start the app (`npm run dev`; start the backend too if the screen needs data) and open the changed screens with `browser_navigate`. Use `browser_resize` for viewport widths, `browser_snapshot` and `browser_take_screenshot` to look at the screen, `browser_press_key` (Tab) for keyboard focus, and `browser_evaluate` to measure contrast, sizes and scroll width.
+2. Look at every changed screen at 375px and 1280px wide, and in each state it can be in: empty, filled, loading, validation errors, server error.
+3. Review it against the skill's rules and measure in the browser instead of guessing. At minimum check:
+   - text contrast of at least 4.5:1, and 3:1 for field borders and icons
+   - touch targets of at least 44×44px on mobile
+   - input text of at least 16px on mobile
+   - a visible focus ring when moving through the screen with the keyboard
+   - errors shown next to the field they belong to
+   - no horizontal scroll
+4. Fix what fails, look at it again, and say in your report what you checked and what you changed.
 
 ## Tests
 
-Use Vitest with globals (`test`, `expect` and `vi` need no import), jsdom and Testing Library. Mock the network with `vi.stubGlobal('fetch', ...)`. Wrap components that use query hooks in a fresh `QueryClientProvider` per test.
+Use Vitest with globals (`test`, `expect` and `vi` need no import), jsdom and Testing Library. Mock the network with `vi.stubGlobal('fetch', ...)`. Wrap components that use query hooks in a fresh `QueryClientProvider` per test. The token lives in jsdom's localStorage, so tests that touch auth call `localStorage.clear()` in `beforeEach`. To test routing, render `createMemoryRouter` with `RouterProvider` (see `LoginPage.test.tsx`). Select fields with a regex label (`getByLabelText(/^Login/)`), since HeroUI adds a required marker to the label.
