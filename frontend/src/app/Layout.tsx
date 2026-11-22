@@ -1,25 +1,34 @@
 import { NavLink, Outlet } from 'react-router'
+import { Button } from '@heroui/react'
 import { useCurrentUser, useLogout } from '@/api/auth'
+
+const navLink = ({ isActive }: { isActive: boolean }) =>
+  `inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
+    isActive ? 'bg-default text-foreground' : 'text-muted hover:text-foreground'
+  }`
 
 export function Layout() {
   const { data: user } = useCurrentUser()
   const logout = useLogout()
 
   return (
-    <div className="min-h-screen bg-slate-50 text-slate-900">
-      <header className="border-b bg-white">
-        <nav className="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3">
-          <span className="font-semibold">Meetings</span>
-          <NavLink to="/meetings" className={({ isActive }) => (isActive ? 'font-medium' : 'text-slate-500')}>
+    <div className="min-h-dvh bg-background text-foreground">
+      <header className="border-b border-separator bg-surface">
+        <nav aria-label="Main" className="mx-auto flex max-w-5xl items-center gap-1 px-4 py-2">
+          <span className="mr-3 font-semibold">Meetings</span>
+          <NavLink to="/" end className={navLink}>
+            Home
+          </NavLink>
+          <NavLink to="/meetings" className={navLink}>
             Schedule
           </NavLink>
-          <span className="ml-auto text-sm text-slate-500">{user?.login}</span>
-          <button type="button" onClick={logout} className="text-sm text-slate-500 underline">
+          <span className="ml-auto hidden max-w-60 truncate pr-2 text-sm text-muted sm:block">{user?.login}</span>
+          <Button variant="tertiary" onPress={logout} className="ml-auto min-h-11 sm:ml-0">
             Log out
-          </button>
+          </Button>
         </nav>
       </header>
-      <main className="mx-auto max-w-5xl px-4 py-6">
+      <main className="mx-auto max-w-5xl px-4 py-6 sm:py-10">
         <Outlet />
       </main>
     </div>

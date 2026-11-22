@@ -8,7 +8,7 @@ export interface FormErrors {
 }
 
 /**
- * Splits a failed auth request into field-level and form-level messages. A 409 is attributed to `conflictField`
+ * Splits a failed request into field-level and form-level messages for HeroUI's `Form validationErrors`. A 409 is attributed to `conflictField`
  * (e.g. a login that is already taken), because the backend reports it as a plain problem without an `errors` map.
  */
 export function toFormErrors(error: Error | null, conflictField?: string): FormErrors {

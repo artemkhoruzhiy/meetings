@@ -15,7 +15,7 @@ function renderRegister() {
     [
       { path: '/login', element: <LoginPage /> },
       { path: '/register', element: <RegisterPage /> },
-      { element: <RequireAuth />, children: [{ path: '/meetings', element: <p>Meetings page</p> }] },
+      { element: <RequireAuth />, children: [{ path: '/', element: <p>Home page</p> }] },
     ],
     { initialEntries: ['/register'] },
   )
@@ -47,7 +47,7 @@ test('registers a new account and logs straight in', async () => {
 
   await fillAndSubmit('bob', 'correct-horse-battery')
 
-  expect(await screen.findByText('Meetings page')).toBeInTheDocument()
+  expect(await screen.findByText('Home page')).toBeInTheDocument()
   expect(getToken()).toBe('a.b.c')
   expect(fetchMock.mock.calls.map(([url]) => url)).toEqual(['/api/auth/register', '/api/auth/login'])
 })

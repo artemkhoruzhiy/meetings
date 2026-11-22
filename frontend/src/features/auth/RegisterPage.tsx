@@ -4,7 +4,7 @@ import { Button, Description, FieldError, Form, Input, Label, Spinner, TextField
 import { useLogin, useRegister, type Credentials } from '@/api/auth'
 import { AuthShell } from './AuthShell'
 import { useAuthLocationState, type AuthLocationState } from './authLocationState'
-import { toFormErrors } from './formErrors'
+import { toFormErrors } from '@/lib/formErrors'
 import { PasswordField } from './PasswordField'
 
 const MIN_PASSWORD = 8

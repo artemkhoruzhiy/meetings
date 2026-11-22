@@ -4,7 +4,7 @@ import { Button, FieldError, Form, Input, Label, Spinner, TextField } from '@her
 import { useLogin } from '@/api/auth'
 import { AuthShell } from './AuthShell'
 import { useAuthLocationState } from './authLocationState'
-import { toFormErrors } from './formErrors'
+import { toFormErrors } from '@/lib/formErrors'
 import { PasswordField } from './PasswordField'
 
 export function LoginPage() {

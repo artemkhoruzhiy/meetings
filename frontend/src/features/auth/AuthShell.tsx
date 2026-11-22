@@ -9,7 +9,7 @@ export function AuthShell({ title, children, footer }: { title: string; children
   const isAuthenticated = useIsAuthenticated()
   const { from } = useAuthLocationState()
 
-  if (isAuthenticated) return <Navigate to={from ?? '/meetings'} replace />
+  if (isAuthenticated) return <Navigate to={from ?? '/'} replace />
 
   return (
     <main className="flex min-h-dvh items-center justify-center bg-background px-4 py-8 text-foreground">

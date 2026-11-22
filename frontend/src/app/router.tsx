@@ -1,8 +1,9 @@
-import { createBrowserRouter, Navigate } from 'react-router'
+import { createBrowserRouter } from 'react-router'
 import { Layout } from './Layout'
 import { RequireAuth } from './RequireAuth'
 import { LoginPage } from '@/features/auth/LoginPage'
 import { RegisterPage } from '@/features/auth/RegisterPage'
+import { HomePage } from '@/features/home/HomePage'
 import { MeetingsPage } from '@/features/meetings/MeetingsPage'
 
 export const router = createBrowserRouter([
@@ -14,7 +15,7 @@ export const router = createBrowserRouter([
       {
         element: <Layout />,
         children: [
-          { index: true, element: <Navigate to="/meetings" replace /> },
+          { index: true, element: <HomePage /> },
           { path: 'meetings', element: <MeetingsPage /> },
         ],
       },
