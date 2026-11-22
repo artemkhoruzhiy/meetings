@@ -62,6 +62,11 @@ Edit the existing text so it describes how the project works now; don't add a ch
   - nothing else
 
   The hook never blocks an edit. If formatting fails, the error is passed back as context. After an edit, the file on disk may differ from what was written, so re-read it before another edit to a reformatted region.
+- **Git pre-commit hook.** [lefthook](https://lefthook.dev) runs the `pre-commit` jobs in the root `lefthook.yml`. It is a devDependency of `frontend/`, and `npm install` there installs the hook into `.git/hooks` (via the `prepare` script). Each job fixes the staged files and re-stages them (`stage_fixed`); unstaged changes in the same file are left out of the commit.
+  - `frontend/`: `oxlint --fix`, then Prettier, on staged files.
+  - `backend/src/**/*.java`: Spotless `apply` on just the staged files, via `.lefthook/spotless-apply.mjs` (a few seconds; uses `mvnw`).
+
+  The commit fails only on problems that can't be fixed automatically: an oxlint error (warnings pass) or Java Spotless can't parse. To skip the hook once, use `LEFTHOOK=0 git commit`. To run it without committing, use `npx --prefix frontend lefthook run pre-commit`.
 - `.gitattributes` stores text files with LF line endings and `.cmd`/`.bat` files with CRLF. Keep `mvnw` with LF or it breaks on Unix.
 - Project agent skills (e.g. `heroui-react`, `java-springboot`, `git-commit`) are installed into `.agents/skills/`, with sources and hashes pinned in `skills-lock.json`. Each `.claude/skills/<name>` is a local symlink to `.agents/skills/<name>`. Git records the symlinked files as a second copy rather than as links, so a fresh clone has two copies that nothing keeps in sync. Don't edit skill files by hand; reinstall a skill to update it.
 

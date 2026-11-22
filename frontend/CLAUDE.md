@@ -42,7 +42,7 @@ Import across folders with the `@/` alias (for `src/`), e.g. `@/api/meetings`.
 - **Styling.** Tailwind CSS v4 via `@tailwindcss/vite`. There is no `tailwind.config.js`; configuration lives in CSS (`src/index.css`), which imports `tailwindcss` and then `@heroui/styles`. Keep that order.
 - **TypeScript rules.** `erasableSyntaxOnly` is on, so TS `enum`s, `namespace`s and constructor parameter properties are not allowed. Use union types, `as const` objects and explicit fields instead. `noUnusedLocals` and `noUnusedParameters` are also on.
 - **Named exports** for components and hooks; no default exports.
-- **Formatting.** Prettier (`.prettierrc.json`: no semicolons, single quotes, width 120). The Claude Code hook runs it on every edited file under `frontend/`.
+- **Formatting.** Prettier (`.prettierrc.json`: no semicolons, single quotes, width 120). The Claude Code hook runs it on every edited file under `frontend/`, and the Git pre-commit hook (lefthook, see the root `CLAUDE.md`) runs `oxlint --fix` and Prettier on staged files.
 
 ## UI library: HeroUI v3
 

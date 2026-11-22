@@ -1,0 +1,29 @@
+# Git hooks for the whole monorepo, run by lefthook (installed from frontend/ by `npm install`).
+# Each job fixes what it can in the staged files and re-stages them (stage_fixed);
+# the commit is blocked only by problems that can't be fixed automatically.
+# Skip once with `LEFTHOOK=0 git commit ...`.
+pre-commit:
+  parallel: true
+  jobs:
+    - name: frontend
+      root: frontend/
+      glob: 'frontend/**/*'
+      exclude:
+        - 'frontend/dist/**'
+        - 'frontend/node_modules/**'
+      group:
+        piped: true
+        jobs:
+          - name: oxlint
+            glob: '*.{ts,tsx,js,jsx,mjs,cjs}'
+            run: npx oxlint --fix {staged_files}
+            stage_fixed: true
+          - name: prettier
+            run: npx prettier --write --ignore-unknown --log-level warn {staged_files}
+            stage_fixed: true
+
+    - name: backend-spotless
+      root: backend/
+      glob: 'backend/src/**/*.java'
+      run: node ../.lefthook/spotless-apply.mjs {staged_files}
+      stage_fixed: true

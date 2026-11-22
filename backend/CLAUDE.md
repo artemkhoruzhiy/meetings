@@ -16,7 +16,7 @@ Spring Boot 4.1.2 on Java 25, built with the Maven wrapper. See the root `CLAUDE
 ./mvnw spotless:check                                    # fail if anything is unformatted
 ```
 
-Formatting is handled by Spotless, configured in `pom.xml`. The Claude Code hook formats each `.java` file after it is edited (see the root `CLAUDE.md`), so don't hand-format code or argue with its output.
+Formatting is handled by Spotless, configured in `pom.xml`. The Claude Code hook formats each `.java` file after it is edited (see the root `CLAUDE.md`), so don't hand-format code or argue with its output. The Git pre-commit hook (lefthook, see the root `CLAUDE.md`) also runs `spotless:apply` on staged Java files.
 
 Run `clean` after renaming or deleting files under `src/*/resources`. Stale copies in `target/` stay on the classpath and cause confusing failures; for example, an old test `application.yml` once shadowed the main config.
 
