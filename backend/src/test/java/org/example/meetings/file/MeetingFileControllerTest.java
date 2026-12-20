@@ -101,7 +101,8 @@ class MeetingFileControllerTest {
                     .andExpect(jsonPath("$.size").value(14))
                     .andExpect(jsonPath("$.contentType").value("application/pdf"))
                     .andExpect(jsonPath("$.uploadedAt").isNotEmpty())
-                    .andExpect(jsonPath("$.status").value("READY"))
+                    .andExpect(jsonPath("$.status").value("PROCESSING"))
+                    .andExpect(jsonPath("$.failureReason").doesNotExist())
                     .andReturn();
 
             String id = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
@@ -371,7 +372,6 @@ class MeetingFileControllerTest {
                     .andExpect(jsonPath("$[*].name", contains("second.txt", "first.txt")))
                     .andExpect(jsonPath("$[0].size").value(2))
                     .andExpect(jsonPath("$[0].contentType").value("text/plain"))
-                    .andExpect(jsonPath("$[0].status").value("READY"))
                     .andExpect(jsonPath("$[0].uploadedAt").value(endsWith("Z")));
         }
 

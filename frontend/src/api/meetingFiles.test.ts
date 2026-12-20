@@ -11,6 +11,10 @@ const stored: MeetingFile = {
   kind: 'MATERIAL',
   uploadedAt: '2030-01-15T10:00:00Z',
   status: 'READY',
+  detectedContentType: null,
+  durationMs: null,
+  pageCount: null,
+  failureReason: null,
 }
 
 beforeEach(() => {

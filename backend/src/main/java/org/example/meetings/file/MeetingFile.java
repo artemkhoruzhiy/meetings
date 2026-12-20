@@ -10,7 +10,9 @@ import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
-/** A file's metadata. The content is on disk, named after {@link #getId()}, never after the original name. */
+/**
+ * A file's metadata. A new file is {@code PROCESSING}; the processing fields are written later by {@link
+ * MeetingFileRepository#markReady} and {@link MeetingFileRepository#markFailed}, not through this object. The content is on disk, named after {@link #getId()}, never after the original name. */
 @Entity
 @Table(name = "meeting_files")
 public class MeetingFile {
@@ -47,6 +49,19 @@ public class MeetingFile {
     @Column(name = "uploaded_at", nullable = false, updatable = false)
     private Instant uploadedAt;
 
+    /** From the file's bytes, set when processing succeeds. Unlike {@link #contentType} this one can be trusted. */
+    @Column(name = "detected_content_type", length = MAX_CONTENT_TYPE_LENGTH)
+    private String detectedContentType;
+
+    @Column(name = "duration_ms")
+    private Long durationMs;
+
+    @Column(name = "page_count")
+    private Integer pageCount;
+
+    @Column(name = "failure_reason")
+    private String failureReason;
+
     protected MeetingFile() {}
 
     /**
@@ -76,7 +91,7 @@ public class MeetingFile {
                         ? null
                         : contentType;
         this.kind = kind;
-        this.status = MeetingFileStatus.READY;
+        this.status = MeetingFileStatus.PROCESSING;
         // Postgres keeps microseconds, so round here: the 201 then shows the same time a later list does.
         this.uploadedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
@@ -111,5 +126,21 @@ public class MeetingFile {
 
     public Instant getUploadedAt() {
         return uploadedAt;
+    }
+
+    public String getDetectedContentType() {
+        return detectedContentType;
+    }
+
+    public Long getDurationMs() {
+        return durationMs;
+    }
+
+    public Integer getPageCount() {
+        return pageCount;
+    }
+
+    public String getFailureReason() {
+        return failureReason;
     }
 }

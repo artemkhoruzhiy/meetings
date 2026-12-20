@@ -14,7 +14,8 @@ import java.util.stream.Collectors;
  * client declared is checked only when it is specific: browsers send nothing or {@code application/octet-stream} for
  * types they don't know (often {@code .md}), and use several names for some types ({@code .wav}, {@code .m4a}).
  *
- * <p>This is only a check of what the client claims. The content itself is not inspected here.
+ * <p>This is only a check of what the client claims. The content itself is checked afterwards, in the background, by
+ * {@link FileInspector}, which uses {@link #detectedTypes()} to see whether the bytes fit the extension.
  */
 public enum SupportedFileType {
     MP4(RECORDING, "MP4", Set.of("mp4"), Set.of("video/mp4", "audio/mp4", "application/mp4")),
@@ -61,6 +62,29 @@ public enum SupportedFileType {
 
     public MeetingFileKind kind() {
         return kind;
+    }
+
+    private static final Set<String> MP4_FAMILY =
+            Set.of("video/mp4", "audio/mp4", "audio/x-m4a", "video/quicktime", "video/x-m4v", "application/mp4");
+    private static final Set<String> ZIP_FAMILY =
+            Set.of("application/zip", "application/x-tika-ooxml", "application/x-tika-msoffice");
+
+    /**
+     * The types content detection may report for a genuine file of this type. DOCX, PPTX and XLSX are ZIP containers,
+     * so they are listed with the ZIP types and told apart by {@link FileInspector} from the archive's entries.
+     */
+    public Set<String> detectedTypes() {
+        return switch (this) {
+            case MP4, MOV, M4A -> MP4_FAMILY;
+            case WEBM -> Set.of("video/webm", "audio/webm", "video/x-matroska", "application/x-matroska");
+            case MP3 -> Set.of("audio/mpeg");
+            case WAV -> Set.of("audio/vnd.wave", "audio/x-wav", "audio/wav");
+            case PDF -> Set.of("application/pdf");
+            case DOCX, PPTX, XLSX -> ZIP_FAMILY;
+            case TXT, MARKDOWN -> Set.of("text/plain", "text/markdown", "text/x-web-markdown");
+            case PNG -> Set.of("image/png");
+            case JPEG -> Set.of("image/jpeg");
+        };
     }
 
     /**

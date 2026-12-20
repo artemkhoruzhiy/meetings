@@ -24,6 +24,10 @@ const stored = (id: string, name: string, size = 2048): MeetingFile => ({
   kind: 'MATERIAL',
   uploadedAt: new Date(2030, 0, 15, 9, 5).toISOString(),
   status: 'READY',
+  detectedContentType: null,
+  durationMs: null,
+  pageCount: null,
+  failureReason: null,
 })
 
 /** The files the fake backend lists for the meeting; tests add to it to simulate finished uploads. */
