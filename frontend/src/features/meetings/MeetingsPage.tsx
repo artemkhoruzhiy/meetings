@@ -80,6 +80,7 @@ function MeetingRow({ meeting, now }: { meeting: Meeting; now: number }) {
         </div>
         <Card.Description className="tabular-nums">
           <time dateTime={meeting.startsAt}>{formatTimeRange(meeting.startsAt, meeting.endsAt)}</time>
+          {meeting.fileCount > 0 && ` · ${meeting.fileCount} ${meeting.fileCount === 1 ? 'file' : 'files'}`}
         </Card.Description>
       </div>
       <MeetingFilesButton meeting={meeting} />

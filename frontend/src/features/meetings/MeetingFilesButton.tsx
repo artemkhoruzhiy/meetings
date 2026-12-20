@@ -1,15 +1,19 @@
-import { Alert, Button, Chip, Label, Link, Modal, ProgressBar, Skeleton } from '@heroui/react'
+import { useRef, useState } from 'react'
+import { AlertDialog, Alert, Button, Chip, Label, Link, Modal, ProgressBar, Skeleton } from '@heroui/react'
 import { DropZone, FileTrigger, isFileDropItem } from 'react-aria-components'
 import type { Meeting } from '@/api/meetings'
 import {
+  useDeleteMeetingFile,
   useDownloadMeetingFile,
   useFileUploads,
   useMeetingFiles,
   type FileUpload,
   type MeetingFile,
+  type MeetingFileKind,
   type MeetingFileStatus,
 } from '@/api/meetingFiles'
 import { formatFileSize, formatUploadedAt } from './formatFile'
+import { rejectionReason } from './validateFile'
 
 /** Controls get at least 44px of height on phones; the desktop sizes stay compact. */
 const TOUCH_TARGET = 'max-sm:min-h-11'
@@ -21,6 +25,21 @@ const TOUCH_TARGET = 'max-sm:min-h-11'
 export function MeetingFilesButton({ meeting }: { meeting: Meeting }) {
   const { uploads, upload, dismiss } = useFileUploads(meeting.id)
   const uploading = uploads.some((u) => u.state !== 'failed')
+  const [rejected, setRejected] = useState<Rejection[]>([])
+  const nextRejection = useRef(1)
+
+  /** Uploads the acceptable files and lists the others with the reason, so one bad file doesn't block the rest. */
+  function addFiles(files: File[]) {
+    const accepted: File[] = []
+    const refused: Rejection[] = []
+    for (const file of files) {
+      const reason = rejectionReason(file)
+      if (reason) refused.push({ id: nextRejection.current++, name: file.name, reason })
+      else accepted.push(file)
+    }
+    if (refused.length > 0) setRejected((current) => [...current, ...refused])
+    if (accepted.length > 0) upload(accepted)
+  }
 
   return (
     <Modal>
@@ -41,7 +60,13 @@ export function MeetingFilesButton({ meeting }: { meeting: Meeting }) {
               <p className="text-sm break-words text-muted">{meeting.title}</p>
             </Modal.Header>
             <Modal.Body className="space-y-5">
-              <UploadArea onFiles={upload} />
+              <UploadArea onFiles={addFiles} />
+              {rejected.length > 0 && (
+                <RejectedList
+                  rejected={rejected}
+                  onDismiss={(id) => setRejected((current) => current.filter((r) => r.id !== id))}
+                />
+              )}
               {uploads.length > 0 && <UploadList uploads={uploads} onDismiss={dismiss} />}
               <FileList meetingId={meeting.id} />
             </Modal.Body>
@@ -49,6 +74,36 @@ export function MeetingFilesButton({ meeting }: { meeting: Meeting }) {
         </Modal.Container>
       </Modal.Backdrop>
     </Modal>
+  )
+}
+
+/** A selected file that was not uploaded, and why. */
+interface Rejection {
+  id: number
+  name: string
+  reason: string
+}
+
+function RejectedList({ rejected, onDismiss }: { rejected: Rejection[]; onDismiss: (id: number) => void }) {
+  return (
+    <section aria-label="Rejected files">
+      <ul className="space-y-3">
+        {rejected.map((r) => (
+          <li key={r.id}>
+            <Alert status="warning" role="alert">
+              <Alert.Indicator />
+              <Alert.Content className="min-w-0">
+                <Alert.Title className="wrap-anywhere">Didn't upload {r.name}</Alert.Title>
+                <Alert.Description>{r.reason}</Alert.Description>
+              </Alert.Content>
+              <Button variant="tertiary" size="sm" className={TOUCH_TARGET} onPress={() => onDismiss(r.id)}>
+                Dismiss
+              </Button>
+            </Alert>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -110,6 +165,7 @@ function UploadList({ uploads, onDismiss }: { uploads: FileUpload[]; onDismiss: 
 function FileList({ meetingId }: { meetingId: string }) {
   const { data: files, isPending, error } = useMeetingFiles(meetingId)
   const download = useDownloadMeetingFile(meetingId)
+  const remove = useDeleteMeetingFile(meetingId)
 
   return (
     <section aria-labelledby={`files-${meetingId}`} className="space-y-2">
@@ -139,9 +195,20 @@ function FileList({ meetingId }: { meetingId: string }) {
               file={f}
               downloading={download.isPending && download.variables?.id === f.id}
               onDownload={() => download.mutate(f)}
+              deleting={remove.isPending && remove.variables?.id === f.id}
+              onDelete={() => remove.mutate(f)}
             />
           ))}
         </ul>
+      )}
+      {remove.error && (
+        <Alert status="danger" role="alert">
+          <Alert.Indicator />
+          <Alert.Content className="min-w-0">
+            <Alert.Title className="wrap-anywhere">Couldn't delete {remove.variables?.name}</Alert.Title>
+            <Alert.Description>{remove.error.message}</Alert.Description>
+          </Alert.Content>
+        </Alert>
       )}
       {download.error && (
         <Alert status="danger" role="alert">
@@ -160,11 +227,16 @@ function FileRow({
   file,
   downloading,
   onDownload,
+  deleting,
+  onDelete,
 }: {
   file: MeetingFile
   downloading: boolean
   onDownload: () => void
+  deleting: boolean
+  onDelete: () => void
 }) {
+  const [confirming, setConfirming] = useState(false)
   return (
     <li className="flex items-center gap-3 py-2">
       <div className="min-w-0 flex-1">
@@ -177,13 +249,57 @@ function FileRow({
         </Link>
         <p className="text-sm text-muted tabular-nums">
           {formatFileSize(file.size)} · <time dateTime={file.uploadedAt}>{formatUploadedAt(file.uploadedAt)}</time>
+          {file.kind && ` · ${KIND_LABEL[file.kind]}`}
           {downloading && ' · Downloading…'}
+          {deleting && ' · Deleting…'}
         </p>
       </div>
       <StatusChip status={file.status} />
+      <Button
+        variant="danger-soft"
+        size="sm"
+        aria-label={`Delete ${file.name}`}
+        isDisabled={deleting}
+        className={`shrink-0 ${TOUCH_TARGET}`}
+        onPress={() => setConfirming(true)}
+      >
+        Delete
+      </Button>
+      <AlertDialog>
+        <AlertDialog.Backdrop isOpen={confirming} onOpenChange={setConfirming}>
+          <AlertDialog.Container>
+            <AlertDialog.Dialog className="sm:max-w-sm">
+              <AlertDialog.Header>
+                <AlertDialog.Icon status="danger" />
+                <AlertDialog.Heading>Delete this file?</AlertDialog.Heading>
+              </AlertDialog.Header>
+              <AlertDialog.Body>
+                <p className="wrap-anywhere">{file.name} will be deleted for good.</p>
+              </AlertDialog.Body>
+              <AlertDialog.Footer>
+                <Button slot="close" variant="tertiary" className={TOUCH_TARGET}>
+                  Cancel
+                </Button>
+                <Button
+                  variant="danger"
+                  className={TOUCH_TARGET}
+                  onPress={() => {
+                    setConfirming(false)
+                    onDelete()
+                  }}
+                >
+                  Delete file
+                </Button>
+              </AlertDialog.Footer>
+            </AlertDialog.Dialog>
+          </AlertDialog.Container>
+        </AlertDialog.Backdrop>
+      </AlertDialog>
     </li>
   )
 }
+
+const KIND_LABEL = { RECORDING: 'Recording', MATERIAL: 'Material' } as const satisfies Record<MeetingFileKind, string>
 
 const STATUS = {
   PROCESSING: { label: 'Processing', color: 'warning' },

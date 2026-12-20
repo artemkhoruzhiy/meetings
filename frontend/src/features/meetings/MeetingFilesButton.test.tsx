@@ -71,8 +71,8 @@ test('opens a dialog that lists the meeting files', async () => {
   expect(await within(dialog).findByRole('link', { name: 'Download agenda.pdf' })).toBeInTheDocument()
   const rows = within(dialog).getAllByRole('listitem')
   expect(rows.map((r) => r.textContent)).toEqual([
-    'agenda.pdf1.5 kB · 15 Jan 2030, 09:05Ready',
-    'call.mp42 kB · 15 Jan 2030, 09:05Processing',
+    'agenda.pdf1.5 kB · 15 Jan 2030, 09:05 · MaterialReadyDelete',
+    'call.mp42 kB · 15 Jan 2030, 09:05 · MaterialProcessingDelete',
   ])
 })
 
@@ -161,4 +161,99 @@ test('says why a download failed', async () => {
   fireEvent.click(await within(dialog).findByRole('link', { name: 'Download agenda.pdf' }))
 
   expect(await within(dialog).findByRole('alert')).toHaveTextContent("Couldn't download agenda.pdfFile not found")
+})
+
+test('rejects a file that is too large or of an unsupported type, and still uploads the others', async () => {
+  renderButton()
+  const dialog = await openDialog()
+  await within(dialog).findByText('No files yet.')
+  const input = dialog.querySelector<HTMLInputElement>('input[type=file]')!
+  const big = new File(['x'], 'huge.mp4')
+  Object.defineProperty(big, 'size', { value: 120 * 1024 * 1024 })
+
+  fireEvent.change(input, { target: { files: [big, new File(['x'], 'setup.exe'), new File(['x'], 'agenda.PDF')] } })
+
+  const alerts = within(dialog).getAllByRole('alert')
+  expect(alerts.map((a) => a.textContent)).toEqual([
+    "Didn't upload huge.mp4The file is 120 MB, over the 100 MB limit.Dismiss",
+    "Didn't upload setup.exeThis type isn't supported. Supported types: MP4, WebM, MOV, MP3, M4A, WAV, PDF, DOCX, PPTX, XLSX, TXT, Markdown, PNG, JPEG.Dismiss",
+  ])
+  expect(FakeXhr.requests.map((r) => r.file?.name)).toEqual(['agenda.PDF'])
+
+  fireEvent.click(within(alerts[0]).getByRole('button', { name: 'Dismiss' }))
+  expect(within(dialog).queryByText(/huge\.mp4/)).not.toBeInTheDocument()
+})
+
+test('shows each file kind', async () => {
+  serverFiles = [{ ...stored('f1', 'call.mp4'), kind: 'RECORDING' }, stored('f2', 'agenda.pdf')]
+  renderButton()
+  const dialog = await openDialog()
+
+  await within(dialog).findByRole('link', { name: 'Download call.mp4' })
+
+  expect(within(dialog).getByText(/Recording/)).toBeInTheDocument()
+  expect(within(dialog).getByText(/Material/)).toBeInTheDocument()
+})
+
+describe('deleting a file', () => {
+  beforeEach(() => {
+    serverFiles = [stored('f1', 'agenda.pdf'), stored('f2', 'notes.txt')]
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') {
+        serverFiles = serverFiles.filter((f) => !url.endsWith(`/${f.id}`))
+        return new Response(null, { status: 204 })
+      }
+      return new Response(JSON.stringify(serverFiles), { status: 200 })
+    })
+  })
+
+  test('asks for confirmation, then removes the file from the list', async () => {
+    renderButton()
+    const dialog = await openDialog()
+    await within(dialog).findByRole('link', { name: 'Download agenda.pdf' })
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete agenda.pdf' }))
+    const confirm = await screen.findByRole('alertdialog')
+    expect(confirm).toHaveTextContent('agenda.pdf will be deleted for good.')
+    expect(fetchMock).not.toHaveBeenCalledWith(
+      expect.stringContaining('/f1'),
+      expect.objectContaining({ method: 'DELETE' }),
+    )
+    fireEvent.click(within(confirm).getByRole('button', { name: 'Delete file' }))
+
+    await waitFor(() =>
+      expect(within(dialog).queryByRole('link', { name: 'Download agenda.pdf' })).not.toBeInTheDocument(),
+    )
+    expect(within(dialog).getByRole('link', { name: 'Download notes.txt' })).toBeInTheDocument()
+    expect(fetchMock).toHaveBeenCalledWith('/api/meetings/m1/files/f1', expect.objectContaining({ method: 'DELETE' }))
+  })
+
+  test('keeps the file when the confirmation is cancelled', async () => {
+    renderButton()
+    const dialog = await openDialog()
+    await within(dialog).findByRole('link', { name: 'Download agenda.pdf' })
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete agenda.pdf' }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Cancel' }))
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument())
+    expect(within(dialog).getByRole('link', { name: 'Download agenda.pdf' })).toBeInTheDocument()
+    expect(fetchMock).not.toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ method: 'DELETE' }))
+  })
+
+  test('says why a delete failed', async () => {
+    fetchMock.mockImplementation(async (_url: string, init?: RequestInit) =>
+      init?.method === 'DELETE'
+        ? new Response(JSON.stringify({ status: 404, detail: 'File not found' }), { status: 404 })
+        : new Response(JSON.stringify(serverFiles), { status: 200 }),
+    )
+    renderButton()
+    const dialog = await openDialog()
+    await within(dialog).findByRole('link', { name: 'Download agenda.pdf' })
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Delete agenda.pdf' }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete file' }))
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Couldn't delete agenda.pdfFile not found")
+  })
 })
