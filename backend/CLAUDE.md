@@ -65,11 +65,11 @@ When adding a feature, copy the `meeting/` layout instead of creating layer-wide
 ## File storage
 
 - Uploaded content lives on the local disk under `app.storage.directory` (env `STORAGE_DIR`, default `~/.meetings/files`, outside `target/`), laid out as `{directory}/{meetingId}/{fileId}`. Only metadata is in the `meeting_files` table. Paths are built only from UUIDs; the original name is stored in the database and never touches the file system.
-- `StorageConfig` creates the directory at startup and fails if it isn't writable. It also replaces Boot's `MultipartConfigElement` to put multipart temp files in `{directory}/.tmp`, so storing an upload is a rename on the same disk. The other `spring.servlet.multipart.*` settings still apply (limit: 100 MB per file).
+- `StorageConfig` creates the directory at startup and fails if it isn't writable. It also replaces Boot's `MultipartConfigElement` to put multipart temp files in `{directory}/.tmp`, so storing an upload is a rename on the same disk. The other `spring.servlet.multipart.*` settings still apply (limit: 100 MB per file). An upload over the limit gets 413 with a problem-details body from `GlobalExceptionHandler`.
 - Uploads take a `MultipartFile` and call `FileStorage.store`, which uses `transferTo`. Never call `getBytes()` or read the whole stream into memory: files are up to 100 MB. Downloads return a `FileSystemResource`, which Spring streams.
 - An upload writes the content first and then saves the row. `MeetingFileService.upload` runs without a surrounding transaction (`Propagation.NOT_SUPPORTED`), so no database connection is held while the content is moved. The ownership check and the insert each run in their own short transaction, and the content is deleted if the insert fails. `FileStorage.store` deletes a partly written file on any failure.
 - Downloads are always `application/octet-stream`, never the client's declared type, and carry the original name in `Content-Disposition` (`filename*` UTF-8).
-- Tests use `${java.io.tmpdir}/meetings-test-files` (set in `application-test.yml`). MockMvc keeps multipart bodies in memory, so check streaming and memory use against the real server with curl.
+- Tests use `${java.io.tmpdir}/meetings-test-files` (set in `application-test.yml`). MockMvc keeps multipart bodies in memory and skips Tomcat's multipart parsing, so `MeetingFileUploadOverHttpTest` runs on a real port for the size limit and file-name decoding. Check streaming and memory use against the real server with curl.
 
 ## Real-time
 

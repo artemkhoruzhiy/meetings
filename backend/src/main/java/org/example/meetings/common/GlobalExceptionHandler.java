@@ -2,16 +2,25 @@ package org.example.meetings.common;
 
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.springframework.boot.servlet.autoconfigure.MultipartProperties;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
+import org.springframework.util.unit.DataSize;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 /** Maps domain exceptions to RFC 9457 problem-detail responses. */
 @RestControllerAdvice
 public class GlobalExceptionHandler {
+
+    private final MultipartProperties multipart;
+
+    GlobalExceptionHandler(MultipartProperties multipart) {
+        this.multipart = multipart;
+    }
 
     @ExceptionHandler(NotFoundException.class)
     ProblemDetail handleNotFound(NotFoundException ex) {
@@ -47,8 +56,29 @@ public class GlobalExceptionHandler {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Choose a file to upload");
     }
 
+    /**
+     * An upload over {@code spring.servlet.multipart.max-file-size}. The exception doesn't reliably carry the limit
+     * (Tomcat reports it as -1), so the message reads it from the configuration.
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    ProblemDetail handleTooLarge(MaxUploadSizeExceededException ex) {
+        return ProblemDetail.forStatusAndDetail(
+                HttpStatus.CONTENT_TOO_LARGE,
+                "The file is too large. The limit is " + readable(multipart.getMaxFileSize()));
+    }
+
     @ExceptionHandler(IllegalArgumentException.class)
     ProblemDetail handleBadRequest(IllegalArgumentException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    private static String readable(DataSize size) {
+        if (size.toMegabytes() > 0) {
+            return size.toMegabytes() + " MB";
+        }
+        if (size.toKilobytes() > 0) {
+            return size.toKilobytes() + " KB";
+        }
+        return size.toBytes() + " bytes";
     }
 }
