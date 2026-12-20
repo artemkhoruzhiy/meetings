@@ -74,7 +74,7 @@ test('splits upcoming meetings by day and hides ended ones', async () => {
     within(today)
       .getAllByRole('listitem')
       .map((li) => li.textContent),
-  ).toEqual(['Lunch13:00–14:00', 'Deploy23:00 – 16 Jan, 01:00'])
+  ).toEqual(['Lunch13:00–14:00Files', 'Deploy23:00 – 16 Jan, 01:00Files'])
   expect(within(screen.getByRole('region', { name: /^Tomorrow/ })).getByText('Retro')).toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Sunday 20 January' })).toBeInTheDocument()
   expect(screen.queryByText('Ended')).not.toBeInTheDocument()
