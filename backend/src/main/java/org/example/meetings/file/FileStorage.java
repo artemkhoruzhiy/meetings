@@ -4,6 +4,7 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Comparator;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -69,6 +70,31 @@ public class FileStorage {
             Files.deleteIfExists(path);
         } catch (IOException e) {
             log.warn("Could not delete stored file {}", path, e);
+        }
+    }
+
+    /**
+     * Removes all content of a meeting: its folder. Best effort like {@link #delete}: a failure is logged, not
+     * thrown, because the meeting is already gone and nothing can reach the content.
+     */
+    public void deleteMeeting(UUID meetingId) {
+        var folder = root.resolve(meetingId.toString()).normalize();
+        if (!folder.startsWith(root) || folder.equals(root)) {
+            throw new IllegalStateException("Path escapes the storage directory: " + folder);
+        }
+        if (!Files.isDirectory(folder)) {
+            return;
+        }
+        try (var paths = Files.walk(folder)) {
+            for (var path : paths.sorted(Comparator.reverseOrder()).toList()) {
+                try {
+                    Files.deleteIfExists(path);
+                } catch (IOException e) {
+                    log.warn("Could not delete stored file {}", path, e);
+                }
+            }
+        } catch (IOException | UncheckedIOException e) {
+            log.warn("Could not delete the files of meeting {}", meetingId, e);
         }
     }
 }

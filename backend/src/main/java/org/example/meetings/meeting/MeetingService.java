@@ -7,6 +7,7 @@ import java.util.stream.Collectors;
 import org.example.meetings.common.NotFoundException;
 import org.example.meetings.meeting.MeetingDtos.CreateMeetingRequest;
 import org.example.meetings.meeting.MeetingDtos.MeetingResponse;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -16,9 +17,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class MeetingService {
 
     private final MeetingRepository repository;
+    private final ApplicationEventPublisher events;
 
-    public MeetingService(MeetingRepository repository) {
+    public MeetingService(MeetingRepository repository, ApplicationEventPublisher events) {
         this.repository = repository;
+        this.events = events;
     }
 
     public List<MeetingResponse> list(UUID ownerId) {
@@ -64,5 +67,17 @@ public class MeetingService {
                 new Meeting(ownerId, request.title(), request.description(), request.startsAt(), request.endsAt());
         // A new meeting has no files yet.
         return MeetingResponse.from(repository.save(meeting), 0);
+    }
+
+    /**
+     * Deletes the meeting and, through the cascading foreign key, its file rows, in one transaction. The content on
+     * disk is removed after the commit by whoever listens for {@link MeetingDeletedEvent}.
+     */
+    @Transactional
+    public void delete(UUID ownerId, UUID id) {
+        if (repository.deleteByIdAndOwnerId(id, ownerId) == 0) {
+            throw notFound(id);
+        }
+        events.publishEvent(new MeetingDeletedEvent(id));
     }
 }

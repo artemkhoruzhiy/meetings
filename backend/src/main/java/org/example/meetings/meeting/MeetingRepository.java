@@ -5,6 +5,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 
 public interface MeetingRepository extends JpaRepository<Meeting, UUID> {
@@ -14,6 +15,16 @@ public interface MeetingRepository extends JpaRepository<Meeting, UUID> {
     Optional<Meeting> findByIdAndOwnerId(UUID id, UUID ownerId);
 
     boolean existsByIdAndOwnerId(UUID id, UUID ownerId);
+
+    /**
+     * A bulk delete, so a meeting deleted twice at once reports 0 rows the second time. The foreign key from the
+     * meeting's files cascades.
+     *
+     * @return how many rows were deleted: 0 or 1
+     */
+    @Modifying
+    @Query("delete from Meeting m where m.id = :id and m.ownerId = :ownerId")
+    int deleteByIdAndOwnerId(UUID id, UUID ownerId);
 
     /**
      * How many files each of the given meetings has, in one query. Meetings without files are left out. Names the
