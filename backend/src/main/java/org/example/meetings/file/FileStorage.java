@@ -29,6 +29,9 @@ public class FileStorage {
      * Moves an uploaded part to its final place. The servlet container has already spooled the part to a temp file
      * on disk, so this is a rename (or, across disks, a streamed copy): the content never sits in the heap.
      *
+     * <p>If anything fails, whatever was written of the target is deleted before the exception is rethrown, so a
+     * failed upload never leaves a partial file behind.
+     *
      * @return the stored size in bytes
      */
     public long store(UUID meetingId, UUID fileId, MultipartFile upload) {
@@ -42,6 +45,10 @@ public class FileStorage {
         } catch (IOException e) {
             delete(meetingId, fileId);
             throw new UncheckedIOException("Could not store file " + fileId, e);
+        } catch (RuntimeException e) {
+            // transferTo also throws IllegalStateException, e.g. when the part was already moved or cleaned up.
+            delete(meetingId, fileId);
+            throw e;
         }
     }
 
