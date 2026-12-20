@@ -1,4 +1,4 @@
-import { formatFileSize, formatUploadedAt } from './formatFile'
+import { formatContentType, formatDuration, formatFileSize, formatPageCount, formatUploadedAt } from './formatFile'
 
 test.each([
   [0, '0 bytes'],
@@ -14,4 +14,27 @@ test.each([
 test('formats the upload time in local time', () => {
   const local = new Date(2030, 0, 15, 9, 5)
   expect(formatUploadedAt(local.toISOString())).toBe('15 Jan 2030, 09:05')
+})
+
+test.each([
+  [0, '0 s'],
+  [45_000, '45 s'],
+  [45_600, '46 s'],
+  [245_000, '4 min 5 s'],
+  [300_000, '5 min'],
+  [3_723_000, '1 h 2 min'],
+  [7_200_000, '2 h'],
+])('formats %i ms as %s', (ms, expected) => {
+  expect(formatDuration(ms)).toBe(expected)
+})
+
+test('formats page counts', () => {
+  expect(formatPageCount(1)).toBe('1 page')
+  expect(formatPageCount(12)).toBe('12 pages')
+})
+
+test('names known content types and leaves unknown ones as they are', () => {
+  expect(formatContentType('application/pdf')).toBe('PDF')
+  expect(formatContentType('video/mp4')).toBe('MP4')
+  expect(formatContentType('application/x-odd')).toBe('application/x-odd')
 })
