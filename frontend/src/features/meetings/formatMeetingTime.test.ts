@@ -11,6 +11,7 @@ const meeting = (id: string, startsAt: string, endsAt: string): Meeting => ({
   startsAt,
   endsAt,
   createdAt: startsAt,
+  fileCount: 0,
 })
 
 test('daysFromToday counts calendar days, not 24-hour periods', () => {

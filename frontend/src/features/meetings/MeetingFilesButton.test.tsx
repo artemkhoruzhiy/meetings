@@ -13,6 +13,7 @@ const meeting: Meeting = {
   startsAt: '2030-01-16T09:00:00Z',
   endsAt: '2030-01-16T10:00:00Z',
   createdAt: '2030-01-01T00:00:00Z',
+  fileCount: 0,
 }
 
 const stored = (id: string, name: string, size = 2048): MeetingFile => ({
@@ -20,6 +21,7 @@ const stored = (id: string, name: string, size = 2048): MeetingFile => ({
   name,
   size,
   contentType: null,
+  kind: 'MATERIAL',
   uploadedAt: new Date(2030, 0, 15, 9, 5).toISOString(),
   status: 'READY',
 })

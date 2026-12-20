@@ -17,12 +17,25 @@ public final class MeetingDtos {
             @NotNull Instant startsAt,
             @NotNull Instant endsAt) {}
 
+    /** @param fileCount how many files are attached to the meeting */
     public record MeetingResponse(
-            UUID id, String title, String description, Instant startsAt, Instant endsAt, Instant createdAt) {
+            UUID id,
+            String title,
+            String description,
+            Instant startsAt,
+            Instant endsAt,
+            Instant createdAt,
+            long fileCount) {
 
-        static MeetingResponse from(Meeting m) {
+        static MeetingResponse from(Meeting m, long fileCount) {
             return new MeetingResponse(
-                    m.getId(), m.getTitle(), m.getDescription(), m.getStartsAt(), m.getEndsAt(), m.getCreatedAt());
+                    m.getId(),
+                    m.getTitle(),
+                    m.getDescription(),
+                    m.getStartsAt(),
+                    m.getEndsAt(),
+                    m.getCreatedAt(),
+                    fileCount);
         }
     }
 }

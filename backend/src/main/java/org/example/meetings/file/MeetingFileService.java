@@ -5,11 +5,14 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.UUID;
 import org.example.meetings.common.NotFoundException;
+import org.example.meetings.common.UnsupportedFileTypeException;
 import org.example.meetings.file.MeetingFileDtos.MeetingFileResponse;
 import org.example.meetings.meeting.MeetingService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -50,11 +53,14 @@ public class MeetingFileService {
             throw new IllegalArgumentException(
                     "The file name is too long. Use a name of at most " + MeetingFile.MAX_NAME_LENGTH + " characters");
         }
+        var type = SupportedFileType.of(name, upload.getContentType())
+                .orElseThrow(() -> new UnsupportedFileTypeException(
+                        "This type of file is not supported. Upload one of: " + SupportedFileType.SUPPORTED_LIST));
 
         var fileId = UUID.randomUUID();
         long size = storage.store(meetingId, fileId, upload);
         try {
-            var file = new MeetingFile(fileId, meetingId, name, size, upload.getContentType());
+            var file = new MeetingFile(fileId, meetingId, name, size, upload.getContentType(), type.kind());
             // save() is transactional on its own, so the row is committed (or rolled back) before it returns.
             return MeetingFileResponse.from(repository.save(file));
         } catch (RuntimeException e) {
@@ -84,11 +90,31 @@ public class MeetingFileService {
         return new StoredFile(MeetingFileResponse.from(file), path);
     }
 
+    /**
+     * Deletes the row, then the content once the deletion has committed. If the content can't be removed, that is
+     * logged and the file stays deleted: nothing can reach the content without its row.
+     */
+    @Transactional
+    public void delete(UUID ownerId, UUID meetingId, UUID fileId) {
+        meetings.requireOwned(ownerId, meetingId);
+        if (repository.deleteByIdAndMeetingId(fileId, meetingId) == 0) {
+            throw fileNotFound(fileId);
+        }
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCommit() {
+                storage.delete(meetingId, fileId);
+            }
+        });
+    }
+
+    private static NotFoundException fileNotFound(UUID fileId) {
+        return new NotFoundException("File " + fileId + " not found");
+    }
+
     private MeetingFile find(UUID ownerId, UUID meetingId, UUID fileId) {
         meetings.requireOwned(ownerId, meetingId);
-        return repository
-                .findByIdAndMeetingId(fileId, meetingId)
-                .orElseThrow(() -> new NotFoundException("File " + fileId + " not found"));
+        return repository.findByIdAndMeetingId(fileId, meetingId).orElseThrow(() -> fileNotFound(fileId));
     }
 
     public record StoredFile(MeetingFileResponse file, Path path) {}

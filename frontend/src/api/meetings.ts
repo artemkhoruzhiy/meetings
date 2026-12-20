@@ -9,6 +9,8 @@ export interface Meeting {
   startsAt: string
   endsAt: string
   createdAt: string
+  /** How many files are attached to the meeting. */
+  fileCount: number
 }
 
 export interface CreateMeetingRequest {

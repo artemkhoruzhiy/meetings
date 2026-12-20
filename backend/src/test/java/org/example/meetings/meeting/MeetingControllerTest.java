@@ -7,13 +7,16 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 import com.jayway.jsonpath.JsonPath;
+import java.nio.charset.StandardCharsets;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -22,6 +25,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
@@ -59,6 +63,7 @@ class MeetingControllerTest {
                     .andExpect(jsonPath("$.startsAt").value("2030-01-01T09:00:00Z"))
                     .andExpect(jsonPath("$.endsAt").value("2030-01-01T09:15:00Z"))
                     .andExpect(jsonPath("$.createdAt").isNotEmpty())
+                    .andExpect(jsonPath("$.fileCount").value(0))
                     .andReturn();
 
             String id = JsonPath.read(result.getResponse().getContentAsString(), "$.id");
@@ -193,6 +198,62 @@ class MeetingControllerTest {
             mvc.perform(get("/api/meetings").with(bearer(token)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[*].title", contains("First", "Second", "Third")));
+        }
+    }
+
+    @Nested
+    class FileCount {
+
+        @Test
+        void countsEachMeetingsOwnFilesInTheList() throws Exception {
+            var withTwo = createdId(token, meeting("Two", null, "2030-01-01T09:00:00Z", "2030-01-01T10:00:00Z"));
+            var withOne = createdId(token, meeting("One", null, "2030-01-02T09:00:00Z", "2030-01-02T10:00:00Z"));
+            createdId(token, meeting("None", null, "2030-01-03T09:00:00Z", "2030-01-03T10:00:00Z"));
+            uploadedId(withTwo, "a.txt");
+            uploadedId(withTwo, "b.txt");
+            uploadedId(withOne, "c.txt");
+
+            mvc.perform(get("/api/meetings").with(bearer(token)))
+                    .andExpect(status().isOk())
+                    .andExpect(jsonPath("$[*].title", contains("Two", "One", "None")))
+                    .andExpect(jsonPath("$[*].fileCount", contains(2, 1, 0)));
+        }
+
+        @Test
+        void countsTheFilesOfASingleMeeting() throws Exception {
+            var id = createdId(token, meeting("Two", null, "2030-01-01T09:00:00Z", "2030-01-01T10:00:00Z"));
+            uploadedId(id, "a.txt");
+            uploadedId(id, "b.txt");
+
+            mvc.perform(get("/api/meetings/{id}", id).with(bearer(token)))
+                    .andExpect(jsonPath("$.fileCount").value(2));
+        }
+
+        @Test
+        void dropsADeletedFileFromTheCount() throws Exception {
+            var id = createdId(token, meeting("Two", null, "2030-01-01T09:00:00Z", "2030-01-01T10:00:00Z"));
+            var fileId = uploadedId(id, "a.txt");
+            uploadedId(id, "b.txt");
+
+            mvc.perform(delete("/api/meetings/{m}/files/{f}", id, fileId).with(bearer(token)))
+                    .andExpect(status().isNoContent());
+
+            mvc.perform(get("/api/meetings").with(bearer(token)))
+                    .andExpect(jsonPath("$[0].fileCount").value(1));
+            mvc.perform(get("/api/meetings/{id}", id).with(bearer(token)))
+                    .andExpect(jsonPath("$.fileCount").value(1));
+        }
+
+        private String uploadedId(String meetingId, String name) throws Exception {
+            var file = new MockMultipartFile("file", name, "text/plain", "x".getBytes(StandardCharsets.UTF_8));
+            var body = mvc.perform(multipart("/api/meetings/{m}/files", meetingId)
+                            .file(file)
+                            .with(bearer(token)))
+                    .andExpect(status().isCreated())
+                    .andReturn()
+                    .getResponse()
+                    .getContentAsString();
+            return JsonPath.read(body, "$.id");
         }
     }
 

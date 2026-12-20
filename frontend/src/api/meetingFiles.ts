@@ -7,6 +7,8 @@ import { getToken } from './token'
 // Mirrors MeetingFileDtos on the backend. Replace with generated types once OpenAPI codegen is set up.
 export type MeetingFileStatus = 'PROCESSING' | 'READY' | 'FAILED'
 
+export type MeetingFileKind = 'RECORDING' | 'MATERIAL'
+
 export interface MeetingFile {
   id: string
   /** The original file name, as uploaded. */
@@ -15,6 +17,8 @@ export interface MeetingFile {
   size: number
   /** The type the browser declared on upload, or null if it sent none. */
   contentType: string | null
+  /** Null only for a file uploaded before types were checked, whose type isn't supported. */
+  kind: MeetingFileKind | null
   uploadedAt: string
   status: MeetingFileStatus
 }
