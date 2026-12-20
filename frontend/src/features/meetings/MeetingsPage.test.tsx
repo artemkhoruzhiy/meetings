@@ -1,5 +1,6 @@
 import { render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { Meeting } from '@/api/meetings'
 import { MeetingsPage } from './MeetingsPage'
 
 // Ended meetings are hidden, so pin the clock: fixed dates in the fixtures must stay in the future.
@@ -19,7 +20,8 @@ test('renders meetings returned by the API', async () => {
             startsAt: '2030-01-16T09:00:00Z',
             endsAt: '2030-01-16T09:15:00Z',
             createdAt: '2029-12-31T00:00:00Z',
-          },
+            fileCount: 0,
+          } satisfies Meeting,
         ]),
         { status: 200 },
       ),
@@ -37,13 +39,14 @@ test('renders meetings returned by the API', async () => {
 
 test('splits upcoming meetings by day and hides ended ones', async () => {
   const at = (day: number, h: number) => new Date(2030, 0, day, h).toISOString()
-  const m = (id: string, day: number, h: number, endDay = day, endH = h + 1) => ({
+  const m = (id: string, day: number, h: number, endDay = day, endH = h + 1): Meeting => ({
     id,
     title: id,
     description: null,
     startsAt: at(day, h),
     endsAt: at(endDay, endH),
     createdAt: at(1, 0),
+    fileCount: 0,
   })
   vi.stubGlobal(
     'fetch',

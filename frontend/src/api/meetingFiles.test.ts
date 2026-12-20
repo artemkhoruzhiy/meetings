@@ -1,13 +1,14 @@
 import { FakeXhr } from '@/test/fakeXhr'
 import { ApiError } from './client'
 import { inAnHour } from '@/test/token'
-import { fetchMeetingFileContent, uploadMeetingFile } from './meetingFiles'
+import { fetchMeetingFileContent, type MeetingFile, uploadMeetingFile } from './meetingFiles'
 import { getToken, setToken } from './token'
-const stored = {
+const stored: MeetingFile = {
   id: 'f1',
   name: 'notes.pdf',
   size: 3,
   contentType: 'application/pdf',
+  kind: 'MATERIAL',
   uploadedAt: '2030-01-15T10:00:00Z',
   status: 'READY',
 }

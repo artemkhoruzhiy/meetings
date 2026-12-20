@@ -63,10 +63,6 @@ public enum SupportedFileType {
         return kind;
     }
 
-    public String label() {
-        return label;
-    }
-
     /**
      * The supported type an upload claims to be, judged by its name and declared content type.
      *
