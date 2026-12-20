@@ -4,6 +4,7 @@ import { useMeetings, type Meeting } from '@/api/meetings'
 import { upcomingMeetings } from './upcoming'
 import { useNow } from '@/lib/useNow'
 import { CreateMeetingForm } from './CreateMeetingForm'
+import { MeetingFilesButton } from './MeetingFiles'
 import { dayHeading, formatTimeRange, groupByDay } from './formatMeetingTime'
 
 export function MeetingsPage() {
@@ -67,18 +68,21 @@ export function MeetingsPage() {
 function MeetingRow({ meeting, now }: { meeting: Meeting; now: number }) {
   const inProgress = new Date(meeting.startsAt).getTime() <= now
   return (
-    <Card className="gap-1 px-4 py-3">
-      <div className="flex items-center gap-2">
-        <Card.Title className="min-w-0 break-words">{meeting.title}</Card.Title>
-        {inProgress && (
-          <span className="shrink-0 rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground">
-            Now
-          </span>
-        )}
+    <Card className="flex-row items-center gap-3 px-4 py-3">
+      <div className="min-w-0 flex-1 space-y-1">
+        <div className="flex items-center gap-2">
+          <Card.Title className="min-w-0 break-words">{meeting.title}</Card.Title>
+          {inProgress && (
+            <span className="shrink-0 rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground">
+              Now
+            </span>
+          )}
+        </div>
+        <Card.Description className="tabular-nums">
+          <time dateTime={meeting.startsAt}>{formatTimeRange(meeting.startsAt, meeting.endsAt)}</time>
+        </Card.Description>
       </div>
-      <Card.Description className="tabular-nums">
-        <time dateTime={meeting.startsAt}>{formatTimeRange(meeting.startsAt, meeting.endsAt)}</time>
-      </Card.Description>
+      <MeetingFilesButton meeting={meeting} />
     </Card>
   )
 }

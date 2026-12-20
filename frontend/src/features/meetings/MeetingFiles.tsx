@@ -1,0 +1,198 @@
+import { Alert, Button, Chip, Label, Link, Modal, ProgressBar, Skeleton } from '@heroui/react'
+import { DropZone, FileTrigger, isFileDropItem } from 'react-aria-components'
+import type { Meeting } from '@/api/meetings'
+import {
+  useDownloadMeetingFile,
+  useFileUploads,
+  useMeetingFiles,
+  type FileUpload,
+  type MeetingFile,
+  type MeetingFileStatus,
+} from '@/api/meetingFiles'
+import { formatFileSize, formatUploadedAt } from './formatFile'
+
+/** Controls get at least 44px of height on phones; the desktop sizes stay compact. */
+const TOUCH_TARGET = 'max-sm:min-h-11'
+
+/**
+ * The "Files" button on a meeting row and the dialog it opens. Uploads belong to the button rather than the dialog,
+ * so they keep going, and their progress shows again, when the dialog is closed and reopened.
+ */
+export function MeetingFilesButton({ meeting }: { meeting: Meeting }) {
+  const { uploads, upload, dismiss } = useFileUploads(meeting.id)
+  const uploading = uploads.some((u) => u.state !== 'failed')
+
+  return (
+    <Modal>
+      <Button
+        variant="secondary"
+        size="sm"
+        aria-label={`Files for ${meeting.title}`}
+        className={`shrink-0 ${TOUCH_TARGET}`}
+      >
+        Files{uploading && <span className="text-xs text-muted">· uploading</span>}
+      </Button>
+      <Modal.Backdrop>
+        <Modal.Container scroll="inside">
+          <Modal.Dialog className="sm:max-w-lg">
+            <Modal.CloseTrigger className="max-sm:size-11" />
+            <Modal.Header>
+              <Modal.Heading>Files</Modal.Heading>
+              <p className="text-sm break-words text-muted">{meeting.title}</p>
+            </Modal.Header>
+            <Modal.Body className="space-y-5">
+              <UploadArea onFiles={upload} />
+              {uploads.length > 0 && <UploadList uploads={uploads} onDismiss={dismiss} />}
+              <FileList meetingId={meeting.id} />
+            </Modal.Body>
+          </Modal.Dialog>
+        </Modal.Container>
+      </Modal.Backdrop>
+    </Modal>
+  )
+}
+
+function UploadArea({ onFiles }: { onFiles: (files: File[]) => void }) {
+  return (
+    <DropZone
+      aria-label="Upload files"
+      // Dropped folders are skipped: only files upload.
+      onDrop={async (e) => onFiles(await Promise.all(e.items.filter(isFileDropItem).map((item) => item.getFile())))}
+      className={({ isDropTarget }) =>
+        `flex flex-col items-center gap-3 rounded-xl border-2 border-dashed px-4 py-6 text-center transition-colors ${
+          isDropTarget ? 'border-accent bg-accent-soft' : 'border-field-border'
+        }`
+      }
+    >
+      <p className="text-sm text-muted">Drag files here, or</p>
+      <FileTrigger allowsMultiple onSelect={(files) => files && onFiles([...files])}>
+        <Button variant="primary" className={TOUCH_TARGET}>
+          Choose files
+        </Button>
+      </FileTrigger>
+    </DropZone>
+  )
+}
+
+function UploadList({ uploads, onDismiss }: { uploads: FileUpload[]; onDismiss: (id: number) => void }) {
+  return (
+    <section aria-label="Uploads">
+      <ul className="space-y-3">
+        {uploads.map((u) => (
+          <li key={u.id}>
+            {u.state === 'failed' ? (
+              <div className="flex items-start gap-2">
+                <div className="min-w-0 flex-1 text-sm">
+                  <p className="font-medium break-all text-foreground">{u.name}</p>
+                  <p className="text-danger" role="alert">
+                    Upload failed: {u.error}
+                  </p>
+                </div>
+                <Button variant="tertiary" size="sm" className={TOUCH_TARGET} onPress={() => onDismiss(u.id)}>
+                  Dismiss
+                </Button>
+              </div>
+            ) : (
+              <ProgressBar value={u.progress * 100} size="sm">
+                <Label className="min-w-0 truncate">{u.name}</Label>
+                <ProgressBar.Output>{u.state === 'queued' ? 'Waiting' : undefined}</ProgressBar.Output>
+                <ProgressBar.Track>
+                  <ProgressBar.Fill />
+                </ProgressBar.Track>
+              </ProgressBar>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
+
+function FileList({ meetingId }: { meetingId: string }) {
+  const { data: files, isPending, error } = useMeetingFiles(meetingId)
+  const download = useDownloadMeetingFile(meetingId)
+
+  return (
+    <section aria-labelledby={`files-${meetingId}`} className="space-y-2">
+      <h3 id={`files-${meetingId}`} className="text-sm font-semibold text-foreground">
+        Uploaded files
+      </h3>
+      {isPending ? (
+        <div className="space-y-2" aria-label="Loading files">
+          <Skeleton className="h-4 w-3/5 rounded-lg" />
+          <Skeleton className="h-4 w-2/5 rounded-lg" />
+        </div>
+      ) : error ? (
+        <Alert status="danger">
+          <Alert.Indicator />
+          <Alert.Content>
+            <Alert.Title>Couldn't load the files</Alert.Title>
+            <Alert.Description>{error.message}</Alert.Description>
+          </Alert.Content>
+        </Alert>
+      ) : files.length === 0 ? (
+        <p className="text-sm text-muted">No files yet.</p>
+      ) : (
+        <ul className="divide-y divide-separator">
+          {files.map((f) => (
+            <FileRow
+              key={f.id}
+              file={f}
+              downloading={download.isPending && download.variables?.id === f.id}
+              onDownload={() => download.mutate(f)}
+            />
+          ))}
+        </ul>
+      )}
+      {download.error && (
+        <p className="text-sm text-danger" role="alert">
+          Couldn't download {download.variables?.name}: {download.error.message}
+        </p>
+      )}
+    </section>
+  )
+}
+
+function FileRow({
+  file,
+  downloading,
+  onDownload,
+}: {
+  file: MeetingFile
+  downloading: boolean
+  onDownload: () => void
+}) {
+  return (
+    <li className="flex items-center gap-3 py-2">
+      <div className="min-w-0 flex-1">
+        <Link
+          onPress={onDownload}
+          aria-label={`Download ${file.name}`}
+          className={`text-left font-medium break-all underline decoration-1 underline-offset-4 hover:decoration-2 ${TOUCH_TARGET} max-sm:inline-flex max-sm:items-center`}
+        >
+          {file.name}
+        </Link>
+        <p className="text-sm text-muted tabular-nums">
+          {formatFileSize(file.size)} · <time dateTime={file.uploadedAt}>{formatUploadedAt(file.uploadedAt)}</time>
+          {downloading && ' · Downloading…'}
+        </p>
+      </div>
+      <StatusChip status={file.status} />
+    </li>
+  )
+}
+
+const STATUS = {
+  PROCESSING: { label: 'Processing', color: 'warning' },
+  READY: { label: 'Ready', color: 'success' },
+  FAILED: { label: 'Failed', color: 'danger' },
+} as const satisfies Record<MeetingFileStatus, { label: string; color: string }>
+
+function StatusChip({ status }: { status: MeetingFileStatus }) {
+  const { label, color } = STATUS[status]
+  return (
+    <Chip size="sm" variant="soft" color={color} className="shrink-0">
+      {label}
+    </Chip>
+  )
+}
