@@ -7,6 +7,7 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.UUID;
 
 /** A file's metadata. The content is on disk, named after {@link #getId()}, never after the original name. */
@@ -69,7 +70,8 @@ public class MeetingFile {
                         ? null
                         : contentType;
         this.status = MeetingFileStatus.READY;
-        this.uploadedAt = Instant.now();
+        // Postgres keeps microseconds, so round here: the 201 then shows the same time a later list does.
+        this.uploadedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
     }
 
     public UUID getId() {
