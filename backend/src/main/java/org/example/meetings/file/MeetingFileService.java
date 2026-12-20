@@ -1,0 +1,95 @@
+package org.example.meetings.file;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
+import org.example.meetings.common.NotFoundException;
+import org.example.meetings.file.MeetingFileDtos.MeetingFileResponse;
+import org.example.meetings.meeting.MeetingService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
+import org.springframework.web.multipart.MultipartFile;
+
+/**
+ * Files attached to a meeting. Every operation first checks that the caller owns the meeting, so another user's
+ * meeting or file is reported as not found.
+ */
+@Service
+@Transactional(readOnly = true)
+public class MeetingFileService {
+
+    private final MeetingFileRepository repository;
+    private final FileStorage storage;
+    private final MeetingService meetings;
+
+    public MeetingFileService(MeetingFileRepository repository, FileStorage storage, MeetingService meetings) {
+        this.repository = repository;
+        this.storage = storage;
+        this.meetings = meetings;
+    }
+
+    /**
+     * Writes the content to disk first, then saves the row. If the transaction rolls back, the content is deleted
+     * again; a crash in between can leave a stray file on disk, but never a row without content.
+     */
+    @Transactional
+    public MeetingFileResponse upload(UUID ownerId, UUID meetingId, MultipartFile upload) {
+        meetings.requireOwned(ownerId, meetingId);
+        var name = upload.getOriginalFilename();
+        if (name == null || name.isBlank()) {
+            throw new IllegalArgumentException("Choose a file to upload");
+        }
+        if (name.length() > MeetingFile.MAX_NAME_LENGTH) {
+            // Checked before writing anything, so a bad request doesn't cost a disk write.
+            throw new IllegalArgumentException(
+                    "The file name is too long. Use a name of at most " + MeetingFile.MAX_NAME_LENGTH + " characters");
+        }
+
+        var fileId = UUID.randomUUID();
+        long size = storage.store(meetingId, fileId, upload);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override
+            public void afterCompletion(int status) {
+                if (status != STATUS_COMMITTED) {
+                    storage.delete(meetingId, fileId);
+                }
+            }
+        });
+
+        var file = new MeetingFile(fileId, meetingId, name, size, upload.getContentType());
+        return MeetingFileResponse.from(repository.save(file));
+    }
+
+    public List<MeetingFileResponse> list(UUID ownerId, UUID meetingId) {
+        meetings.requireOwned(ownerId, meetingId);
+        return repository.findAllByMeetingIdOrderByUploadedAtDesc(meetingId).stream()
+                .map(MeetingFileResponse::from)
+                .toList();
+    }
+
+    public MeetingFileResponse get(UUID ownerId, UUID meetingId, UUID fileId) {
+        return MeetingFileResponse.from(find(ownerId, meetingId, fileId));
+    }
+
+    /** The file's metadata and where its content is on disk. */
+    public StoredFile content(UUID ownerId, UUID meetingId, UUID fileId) {
+        var file = find(ownerId, meetingId, fileId);
+        var path = storage.pathOf(meetingId, fileId);
+        if (!Files.isRegularFile(path)) {
+            throw new NotFoundException("The content of file " + fileId + " is missing");
+        }
+        return new StoredFile(MeetingFileResponse.from(file), path);
+    }
+
+    private MeetingFile find(UUID ownerId, UUID meetingId, UUID fileId) {
+        meetings.requireOwned(ownerId, meetingId);
+        return repository
+                .findByIdAndMeetingId(fileId, meetingId)
+                .orElseThrow(() -> new NotFoundException("File " + fileId + " not found"));
+    }
+
+    public record StoredFile(MeetingFileResponse file, Path path) {}
+}

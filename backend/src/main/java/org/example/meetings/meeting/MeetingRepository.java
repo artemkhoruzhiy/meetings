@@ -10,4 +10,6 @@ public interface MeetingRepository extends JpaRepository<Meeting, UUID> {
     List<Meeting> findAllByOwnerIdOrderByStartsAtAsc(UUID ownerId);
 
     Optional<Meeting> findByIdAndOwnerId(UUID id, UUID ownerId);
+
+    boolean existsByIdAndOwnerId(UUID id, UUID ownerId);
 }

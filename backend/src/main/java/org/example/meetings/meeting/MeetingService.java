@@ -30,7 +30,21 @@ public class MeetingService {
         return repository
                 .findByIdAndOwnerId(id, ownerId)
                 .map(MeetingResponse::from)
-                .orElseThrow(() -> new NotFoundException("Meeting " + id + " not found"));
+                .orElseThrow(() -> notFound(id));
+    }
+
+    /**
+     * Throws {@link NotFoundException} unless the meeting exists and belongs to the owner. Features that hang data
+     * off a meeting (files) call this first, so another user's meeting looks exactly like a missing one everywhere.
+     */
+    public void requireOwned(UUID ownerId, UUID id) {
+        if (!repository.existsByIdAndOwnerId(id, ownerId)) {
+            throw notFound(id);
+        }
+    }
+
+    private static NotFoundException notFound(UUID id) {
+        return new NotFoundException("Meeting " + id + " not found");
     }
 
     @Transactional

@@ -11,6 +11,11 @@ spring:
       ddl-auto: validate
   flyway:
     enabled: true
+  servlet:
+    multipart:
+      # Parts are always spooled to disk (threshold 0), in a temp folder inside app.storage.directory.
+      max-file-size: 100MB
+      max-request-size: 101MB
 
 server:
   port: 8080
@@ -23,6 +28,9 @@ app:
     secret: ${JWT_SECRET:local-dev-only-secret-change-me-in-prod!!}
     ttl: ${JWT_TTL:1h}
     issuer: meetings
+  storage:
+    # Uploaded file content. Outside the build output, so `mvnw clean` doesn't wipe it.
+    directory: ${STORAGE_DIR:${user.home}/.meetings/files}
 
 management:
   endpoints:

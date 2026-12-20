@@ -3,3 +3,7 @@ spring:
     url: jdbc:h2:mem:meetings;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE;DB_CLOSE_DELAY=-1
     username: sa
     password: ""
+
+app:
+  storage:
+    directory: ${java.io.tmpdir}/meetings-test-files
