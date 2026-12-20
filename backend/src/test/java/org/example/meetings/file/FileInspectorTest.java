@@ -159,6 +159,24 @@ class FileInspectorTest {
         }
 
         @Test
+        void textThatLooksLikeOtherFormatsIsStillText() throws IOException {
+            for (var content : new String[] {
+                "",
+                "<html><body>notes</body></html>",
+                "<?xml version=\"1.0\"?><a/>",
+                "#!/bin/sh\necho hi\n",
+                "{\"a\":1}"
+            }) {
+                assertThat(inspect("notes.txt", content.getBytes(StandardCharsets.UTF_8))
+                                .contentType())
+                        .isEqualTo("text/plain");
+                assertThat(inspect("notes.md", content.getBytes(StandardCharsets.UTF_8))
+                                .contentType())
+                        .isEqualTo("text/markdown");
+            }
+        }
+
+        @Test
         void aProgramRenamedToTxtFails() {
             assertFails(
                     "notes.txt",

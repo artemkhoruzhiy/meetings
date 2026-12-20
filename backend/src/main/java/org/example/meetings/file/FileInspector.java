@@ -37,6 +37,9 @@ public class FileInspector {
     public Inspection inspect(Path path, String name, String declaredType) throws IOException {
         var type = SupportedFileType.of(name, declaredType)
                 .orElseThrow(() -> new InvalidFileException(InvalidFileException.WRONG_FORMAT));
+        if (type == SupportedFileType.TXT || type == SupportedFileType.MARKDOWN) {
+            return text(type, path);
+        }
         String detected;
         try (var in = Files.newInputStream(path)) {
             detected = tika.detect(in);
@@ -55,8 +58,30 @@ public class FileInspector {
             case PPTX ->
                 office(type, path, "ppt/", "application/vnd.openxmlformats-officedocument.presentationml.presentation");
             case XLSX -> office(type, path, "xl/", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
-            case TXT, MARKDOWN, PNG, JPEG -> new Inspection(type.kind(), detected, null, null);
+            case TXT, MARKDOWN -> text(type, path);
+            case PNG, JPEG -> new Inspection(type.kind(), detected, null, null);
         };
+    }
+
+    /**
+     * Plain text has no signature, and Tika reports notes that happen to start with {@code <html}, {@code <?xml} or
+     * {@code #!} as other types (and an empty file as a binary one). So text isn't matched by type: it is accepted if
+     * the start of the file has no NUL or other control bytes, which every real text file lacks and every program,
+     * archive or image has.
+     */
+    private static Inspection text(SupportedFileType type, Path path) throws IOException {
+        byte[] head;
+        try (var in = Files.newInputStream(path)) {
+            head = in.readNBytes(8192);
+        }
+        for (byte b : head) {
+            boolean control = b >= 0 && b < 0x20 && b != '\t' && b != '\n' && b != '\r' && b != '\f' && b != 0x1B;
+            if (control) {
+                throw new InvalidFileException(InvalidFileException.WRONG_FORMAT);
+            }
+        }
+        var contentType = type == SupportedFileType.MARKDOWN ? "text/markdown" : "text/plain";
+        return new Inspection(type.kind(), contentType, null, null);
     }
 
     /**

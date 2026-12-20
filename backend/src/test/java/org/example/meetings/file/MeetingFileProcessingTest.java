@@ -149,6 +149,26 @@ class MeetingFileProcessingTest {
     }
 
     @Test
+    void aCheckInterruptedByShutdownLeavesTheFileProcessing() throws Exception {
+        var meeting = UUID.fromString(meetingId);
+        var id = UUID.randomUUID();
+        // Content that would fail the check, so only the interrupt can explain the file not being FAILED.
+        var content = SampleFiles.zip("a.txt");
+        storage.store(meeting, id, new MockMultipartFile("file", "fake.mp4", "video/mp4", content));
+        repository.save(
+                new MeetingFile(id, meeting, "fake.mp4", content.length, "video/mp4", MeetingFileKind.RECORDING));
+
+        Thread.currentThread().interrupt();
+        try {
+            processor.process(meeting, id, "fake.mp4", "video/mp4");
+        } finally {
+            Thread.interrupted(); // clears the flag for the other tests
+        }
+
+        assertThat(repository.findById(id).orElseThrow().getStatus()).isEqualTo(MeetingFileStatus.PROCESSING);
+    }
+
+    @Test
     void aFileWhoseContentWentMissingFails() throws Exception {
         var meeting = UUID.fromString(meetingId);
         var id = UUID.randomUUID();

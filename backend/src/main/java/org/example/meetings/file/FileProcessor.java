@@ -72,11 +72,23 @@ public class FileProcessor {
                     fileId, found.kind(), found.contentType(), found.durationMs(), found.pageCount())) {
                 log.debug("File {} was deleted or finished while it was being processed", fileId);
             }
-        } catch (InvalidFileException e) {
-            fail(fileId, e.getMessage());
-        } catch (NoSuchFileException e) {
-            fail(fileId, InvalidFileException.MISSING);
         } catch (Exception e) {
+            if (Thread.currentThread().isInterrupted()) {
+                // The application is stopping (shutdownNow) and cut the check short: the file isn't bad, so it stays
+                // PROCESSING and is queued again at the next startup. Whatever the read reported is a symptom.
+                log.info("Processing of file {} was interrupted; it will resume at the next startup", fileId);
+                return;
+            }
+            fail(fileId, e);
+        }
+    }
+
+    private void fail(UUID fileId, Exception e) {
+        if (e instanceof InvalidFileException) {
+            fail(fileId, e.getMessage());
+        } else if (e instanceof NoSuchFileException) {
+            fail(fileId, InvalidFileException.MISSING);
+        } else {
             log.error("Processing of file {} failed", fileId, e);
             fail(fileId, InvalidFileException.UNEXPECTED);
         }
