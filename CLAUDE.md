@@ -31,6 +31,10 @@ Backend and frontend tests do not need Docker, but running the backend does (it 
 - **Ownership.** User data is scoped to the token's `uid`. `/api/meetings` lists, fetches and creates only the caller's meetings. Another user's resource answers 404, exactly like a missing one, so ids can't be probed.
 - **Time.** The API exchanges ISO-8601 UTC instants (`Instant` on the backend, ISO strings on the frontend). Converting to local time is the frontend's job.
 
+## Feature design documents
+
+- **Meeting file upload.** When working on file upload functionality (uploading, listing, downloading, deleting and processing meeting files, file counts, or deleting a meeting with its files), use `docs/meeting-file-upload-research.md` for implementation guidance. Read it together with the PRD (`docs/meeting-file-upload.md`) and the plan (`docs/meeting-file-upload-plan.md`). Items marked "⚠ verify" are unconfirmed and need a test before you rely on them.
+
 ## Keeping documentation current
 
 After any change to the project's architecture, update the documentation in the same change, before reporting the work as done. Architecture changes include:
