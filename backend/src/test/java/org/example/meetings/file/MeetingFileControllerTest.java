@@ -7,6 +7,8 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.endsWith;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.doAnswer;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -20,6 +22,7 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.Random;
 import java.util.UUID;
+import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -31,8 +34,10 @@ import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /**
  * Files belong to a meeting, and only the meeting's owner can upload, list or download them. Another user's meeting or
@@ -51,6 +56,10 @@ class MeetingFileControllerTest {
     @Autowired
     StorageProperties storage;
 
+    /** A spy, so a test can look at the transaction state while the content is being stored. */
+    @MockitoSpyBean
+    FileStorage fileStorage;
+
     String token;
     String meetingId;
 
@@ -62,6 +71,21 @@ class MeetingFileControllerTest {
 
     @Nested
     class Upload {
+
+        @Test
+        void storesTheContentWithoutHoldingATransaction() throws Exception {
+            var inTransaction = new AtomicReference<Boolean>();
+            doAnswer(inv -> {
+                        inTransaction.set(TransactionSynchronizationManager.isActualTransactionActive());
+                        return inv.callRealMethod();
+                    })
+                    .when(fileStorage)
+                    .store(any(), any(), any());
+
+            upload(token, meetingId, file("a.txt", "text/plain", "x")).andExpect(status().isCreated());
+
+            assertThat(inTransaction.get()).isFalse();
+        }
 
         @Test
         void returns201WithLocationAndTheFile() throws Exception {

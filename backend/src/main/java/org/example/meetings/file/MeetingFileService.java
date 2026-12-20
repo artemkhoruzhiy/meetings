@@ -8,9 +8,8 @@ import org.example.meetings.common.NotFoundException;
 import org.example.meetings.file.MeetingFileDtos.MeetingFileResponse;
 import org.example.meetings.meeting.MeetingService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.transaction.support.TransactionSynchronization;
-import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.web.multipart.MultipartFile;
 
 /**
@@ -32,10 +31,14 @@ public class MeetingFileService {
     }
 
     /**
-     * Writes the content to disk first, then saves the row. If the transaction rolls back, the content is deleted
-     * again; a crash in between can leave a stray file on disk, but never a row without content.
+     * Writes the content to disk first, then saves the row. A crash in between can leave a stray file on disk, but
+     * never a row without content.
+     *
+     * <p>Runs without a surrounding transaction, so no database connection is held while the content is moved: the
+     * ownership check and the insert each take a short transaction of their own. If the insert fails, the content
+     * is deleted again.
      */
-    @Transactional
+    @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public MeetingFileResponse upload(UUID ownerId, UUID meetingId, MultipartFile upload) {
         meetings.requireOwned(ownerId, meetingId);
         var name = upload.getOriginalFilename();
@@ -50,17 +53,14 @@ public class MeetingFileService {
 
         var fileId = UUID.randomUUID();
         long size = storage.store(meetingId, fileId, upload);
-        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
-            @Override
-            public void afterCompletion(int status) {
-                if (status != STATUS_COMMITTED) {
-                    storage.delete(meetingId, fileId);
-                }
-            }
-        });
-
-        var file = new MeetingFile(fileId, meetingId, name, size, upload.getContentType());
-        return MeetingFileResponse.from(repository.save(file));
+        try {
+            var file = new MeetingFile(fileId, meetingId, name, size, upload.getContentType());
+            // save() is transactional on its own, so the row is committed (or rolled back) before it returns.
+            return MeetingFileResponse.from(repository.save(file));
+        } catch (RuntimeException e) {
+            storage.delete(meetingId, fileId);
+            throw e;
+        }
     }
 
     public List<MeetingFileResponse> list(UUID ownerId, UUID meetingId) {
