@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { saveFile } from '@/lib/saveFile'
+import { meetingKeys } from './meetings'
 import { api, apiFetch, ApiError, authHeaders, toApiError } from './client'
 import { getToken } from './token'
 
@@ -115,7 +116,11 @@ export function useFileUploads(meetingId: string) {
       await uploadMeetingFile(meetingId, file, (progress) => update(id, { progress }))
       update(id, { progress: 1 })
       // Not a useMutation, so the refresh can't sit in onSuccess: each queued file is its own request.
-      await queryClient.invalidateQueries({ queryKey: meetingFileKeys.list(meetingId) })
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: meetingFileKeys.list(meetingId) }),
+        // The meeting list shows each meeting's file count.
+        queryClient.invalidateQueries({ queryKey: meetingKeys.all }),
+      ])
       remove(id)
     } catch (e) {
       update(id, { state: 'failed', error: e instanceof Error ? e.message : 'The upload failed.' })
@@ -158,5 +163,19 @@ export function useDownloadMeetingFile(meetingId: string) {
   return useMutation({
     mutationFn: async (file: Pick<MeetingFile, 'id' | 'name'>) =>
       saveFile(await fetchMeetingFileContent(meetingId, file.id), file.name),
+  })
+}
+
+/** Deletes a file, then refreshes the meeting's file list and the meetings list (which shows the file count). */
+export function useDeleteMeetingFile(meetingId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (file: Pick<MeetingFile, 'id' | 'name'>) =>
+      api<void>(`/meetings/${meetingId}/files/${file.id}`, { method: 'DELETE' }),
+    onSuccess: () =>
+      Promise.all([
+        queryClient.invalidateQueries({ queryKey: meetingFileKeys.list(meetingId) }),
+        queryClient.invalidateQueries({ queryKey: meetingKeys.all }),
+      ]),
   })
 }

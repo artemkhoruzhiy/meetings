@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Meeting } from '@/api/meetings'
 import { MeetingsPage } from './MeetingsPage'
@@ -81,4 +81,50 @@ test('splits upcoming meetings by day and hides ended ones', async () => {
   expect(within(screen.getByRole('region', { name: /^Tomorrow/ })).getByText('Retro')).toBeInTheDocument()
   expect(screen.getByRole('region', { name: 'Sunday 20 January' })).toBeInTheDocument()
   expect(screen.queryByText('Ended')).not.toBeInTheDocument()
+})
+
+test('shows each meeting’s file count and updates it after a file is deleted', async () => {
+  const meeting: Meeting = {
+    id: 'm1',
+    title: 'Planning',
+    description: null,
+    startsAt: new Date(2030, 0, 15, 13).toISOString(),
+    endsAt: new Date(2030, 0, 15, 14).toISOString(),
+    createdAt: new Date(2030, 0, 1).toISOString(),
+    fileCount: 2,
+  }
+  const file = (id: string, name: string) => ({
+    id,
+    name,
+    size: 10,
+    contentType: null,
+    kind: 'MATERIAL',
+    uploadedAt: new Date(2030, 0, 15, 9).toISOString(),
+    status: 'READY',
+  })
+  const files = [file('f1', 'a.pdf'), file('f2', 'b.pdf')]
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === 'DELETE') {
+        files.shift()
+        meeting.fileCount = files.length
+        return new Response(null, { status: 204 })
+      }
+      return new Response(JSON.stringify(url.endsWith('/files') ? files : [meeting]), { status: 200 })
+    }),
+  )
+  render(
+    <QueryClientProvider client={new QueryClient()}>
+      <MeetingsPage />
+    </QueryClientProvider>,
+  )
+  expect(await screen.findByText(/2 files/)).toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Files for Planning' }))
+  const dialog = await screen.findByRole('dialog')
+  fireEvent.click(await within(dialog).findByRole('button', { name: 'Delete a.pdf' }))
+  fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Delete file' }))
+
+  await waitFor(() => expect(screen.getByText(/· 1 file$/)).toBeInTheDocument())
 })

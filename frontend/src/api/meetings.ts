@@ -20,7 +20,7 @@ export interface CreateMeetingRequest {
   endsAt: string
 }
 
-const meetingKeys = {
+export const meetingKeys = {
   all: ['meetings'] as const,
 }
 
