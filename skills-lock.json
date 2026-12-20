@@ -1,10 +1,24 @@
 {
   "skills": {
+    "code-review": {
+      "commit": "6634aff3416b6cd9cc6ac825ab68349096ff35eb",
+      "computedHash": "1bcd7a01fbe7aac807def8ae9248b2c30ee8ccf0c4b66971de1b2f44eb8fcd9f",
+      "skillPath": "skills/engineering/code-review/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
+    },
     "git-commit": {
       "commit": "43a11657b19afaa96568f4736a14f80583b8f583",
       "computedHash": "90716f49501831c6c0679509b295495021eae83923d6a39035ce7c2d9cd2e8f2",
       "skillPath": "skills/git-commit/SKILL.md",
       "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
+    "github-flow": {
+      "commit": "023dfe82afa5fbbb4a630c5dc73d43cdd124932a",
+      "computedHash": "059782b12edeca410d21f397ec19b8f630475c2ed3c1396e78d7b162f6e651b3",
+      "skillPath": "github-flow/SKILL.md",
+      "source": "metalagman/agent-skills",
       "sourceType": "github"
     },
     "grill-me": {
