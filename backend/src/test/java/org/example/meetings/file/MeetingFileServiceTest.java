@@ -25,7 +25,10 @@ class MeetingFileServiceTest {
         var repository = mock(MeetingFileRepository.class);
         when(repository.save(any())).thenThrow(new DataIntegrityViolationException("meeting was deleted"));
         var service = new MeetingFileService(
-                repository, new FileStorage(new StorageProperties(root)), mock(MeetingService.class));
+                repository,
+                new FileStorage(new StorageProperties(root)),
+                mock(MeetingService.class),
+                mock(FileProcessor.class));
         var meetingId = UUID.randomUUID();
 
         assertThatThrownBy(() -> service.upload(

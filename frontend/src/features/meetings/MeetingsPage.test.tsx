@@ -101,6 +101,10 @@ test('shows each meeting’s file count and updates it after a file is deleted',
     kind: 'MATERIAL',
     uploadedAt: new Date(2030, 0, 15, 9).toISOString(),
     status: 'READY',
+    detectedContentType: null,
+    durationMs: null,
+    pageCount: null,
+    failureReason: null,
   })
   const files = [file('f1', 'a.pdf'), file('f2', 'b.pdf')]
   vi.stubGlobal(

@@ -26,11 +26,14 @@ public class MeetingFileService {
     private final MeetingFileRepository repository;
     private final FileStorage storage;
     private final MeetingService meetings;
+    private final FileProcessor processor;
 
-    public MeetingFileService(MeetingFileRepository repository, FileStorage storage, MeetingService meetings) {
+    public MeetingFileService(
+            MeetingFileRepository repository, FileStorage storage, MeetingService meetings, FileProcessor processor) {
         this.repository = repository;
         this.storage = storage;
         this.meetings = meetings;
+        this.processor = processor;
     }
 
     /**
@@ -39,7 +42,8 @@ public class MeetingFileService {
      *
      * <p>Runs without a surrounding transaction, so no database connection is held while the content is moved: the
      * ownership check and the insert each take a short transaction of their own. If the insert fails, the content
-     * is deleted again.
+     * is deleted again. Once the row is committed the file is queued for {@link FileProcessor}, and the answer is
+     * its {@code PROCESSING} state.
      */
     @Transactional(propagation = Propagation.NOT_SUPPORTED)
     public MeetingFileResponse upload(UUID ownerId, UUID meetingId, MultipartFile upload) {
@@ -59,14 +63,19 @@ public class MeetingFileService {
 
         var fileId = UUID.randomUUID();
         long size = storage.store(meetingId, fileId, upload);
+        MeetingFile saved;
         try {
             var file = new MeetingFile(fileId, meetingId, name, size, upload.getContentType(), type.kind());
             // save() is transactional on its own, so the row is committed (or rolled back) before it returns.
-            return MeetingFileResponse.from(repository.save(file));
+            saved = repository.save(file);
         } catch (RuntimeException e) {
             storage.delete(meetingId, fileId);
             throw e;
         }
+        // The answer is built first: it shows the file as PROCESSING even if the check is quicker than this method.
+        var response = MeetingFileResponse.from(saved);
+        processor.submit(saved);
+        return response;
     }
 
     public List<MeetingFileResponse> list(UUID ownerId, UUID meetingId) {

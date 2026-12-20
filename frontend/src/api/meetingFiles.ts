@@ -22,6 +22,14 @@ export interface MeetingFile {
   kind: MeetingFileKind | null
   uploadedAt: string
   status: MeetingFileStatus
+  /** The type found in the file's bytes; null until the file is READY. */
+  detectedContentType: string | null
+  /** Length of a recording in milliseconds; null if not a recording or the file doesn't say. */
+  durationMs: number | null
+  /** Pages of a PDF; null for other files. */
+  pageCount: number | null
+  /** Why the file is FAILED, worded for the user; null otherwise. */
+  failureReason: string | null
 }
 
 export const meetingFileKeys = {
