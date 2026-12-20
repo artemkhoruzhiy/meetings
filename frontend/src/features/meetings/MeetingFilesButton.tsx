@@ -12,7 +12,7 @@ import {
   type MeetingFileKind,
   type MeetingFileStatus,
 } from '@/api/meetingFiles'
-import { formatFileSize, formatUploadedAt } from './formatFile'
+import { formatContentType, formatDuration, formatFileSize, formatPageCount, formatUploadedAt } from './formatFile'
 import { rejectionReason } from './validateFile'
 
 /** Controls get at least 44px of height on phones; the desktop sizes stay compact. */
@@ -163,7 +163,7 @@ function UploadList({ uploads, onDismiss }: { uploads: FileUpload[]; onDismiss: 
 }
 
 function FileList({ meetingId }: { meetingId: string }) {
-  const { data: files, isPending, error } = useMeetingFiles(meetingId)
+  const { data: files, isPending, error } = useMeetingFiles(meetingId, { poll: true })
   const download = useDownloadMeetingFile(meetingId)
   const remove = useDeleteMeetingFile(meetingId)
 
@@ -250,9 +250,16 @@ function FileRow({
         <p className="text-sm text-muted tabular-nums">
           {formatFileSize(file.size)} · <time dateTime={file.uploadedAt}>{formatUploadedAt(file.uploadedAt)}</time>
           {file.kind && ` · ${KIND_LABEL[file.kind]}`}
+          {file.status === 'READY' &&
+            metadata(file)
+              .map((m) => ` · ${m}`)
+              .join('')}
           {downloading && ' · Downloading…'}
           {deleting && ' · Deleting…'}
         </p>
+        {file.status === 'FAILED' && file.failureReason && (
+          <p className="text-sm text-danger wrap-anywhere">{file.failureReason}</p>
+        )}
       </div>
       <StatusChip status={file.status} />
       <Button
@@ -297,6 +304,15 @@ function FileRow({
       </AlertDialog>
     </li>
   )
+}
+
+/** What a READY file's bytes revealed: its type, a recording's length and a PDF's page count. */
+function metadata(file: MeetingFile): string[] {
+  const parts: string[] = []
+  if (file.detectedContentType) parts.push(formatContentType(file.detectedContentType))
+  if (file.durationMs !== null) parts.push(formatDuration(file.durationMs))
+  if (file.pageCount !== null) parts.push(formatPageCount(file.pageCount))
+  return parts
 }
 
 const KIND_LABEL = { RECORDING: 'Recording', MATERIAL: 'Material' } as const satisfies Record<MeetingFileKind, string>

@@ -36,11 +36,20 @@ export const meetingFileKeys = {
   list: (meetingId: string) => ['meetingFiles', meetingId] as const,
 }
 
-/** The meeting's files, newest first. */
-export function useMeetingFiles(meetingId: string) {
+/** How often the file list is refetched while a file is still being processed. */
+const PROCESSING_POLL_MS = 2000
+
+/**
+ * The meeting's files, newest first. With `poll`, refetches every couple of seconds while any file is
+ * `PROCESSING` and stops once none is (polling rather than WebSocket, which has no authentication yet).
+ */
+export function useMeetingFiles(meetingId: string, { poll = false }: { poll?: boolean } = {}) {
   return useQuery({
     queryKey: meetingFileKeys.list(meetingId),
     queryFn: () => api<MeetingFile[]>(`/meetings/${meetingId}/files`),
+    refetchInterval: poll
+      ? (query) => (query.state.data?.some((f) => f.status === 'PROCESSING') ? PROCESSING_POLL_MS : false)
+      : false,
   })
 }
 

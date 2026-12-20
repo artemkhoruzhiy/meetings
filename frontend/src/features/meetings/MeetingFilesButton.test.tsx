@@ -261,3 +261,69 @@ describe('deleting a file', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent("Couldn't delete agenda.pdfFile not found")
   })
 })
+
+describe('processing status and metadata', () => {
+  test('shows type, length and page count for ready files', async () => {
+    serverFiles = [
+      { ...stored('f1', 'agenda.pdf'), detectedContentType: 'application/pdf', pageCount: 12 },
+      { ...stored('f2', 'call.mp4'), kind: 'RECORDING', detectedContentType: 'video/mp4', durationMs: 3_723_000 },
+    ]
+    renderButton()
+
+    const dialog = await openDialog()
+
+    await within(dialog).findByRole('link', { name: 'Download agenda.pdf' })
+    const rows = within(dialog)
+      .getAllByRole('listitem')
+      .map((r) => r.textContent)
+    expect(rows).toEqual([
+      'agenda.pdf2 kB · 15 Jan 2030, 09:05 · Material · PDF · 12 pagesReadyDelete',
+      'call.mp42 kB · 15 Jan 2030, 09:05 · Recording · MP4 · 1 h 2 minReadyDelete',
+    ])
+  })
+
+  test('shows why a file failed and keeps its Delete action', async () => {
+    serverFiles = [
+      {
+        ...stored('f1', 'fake.mp4'),
+        kind: 'RECORDING',
+        status: 'FAILED',
+        failureReason: "The file's content does not match a supported format",
+      },
+    ]
+    renderButton()
+
+    const dialog = await openDialog()
+
+    expect(await within(dialog).findByText("The file's content does not match a supported format")).toBeInTheDocument()
+    expect(within(dialog).getByText('Failed')).toBeInTheDocument()
+    expect(within(dialog).getByRole('button', { name: 'Delete fake.mp4' })).toBeEnabled()
+  })
+
+  test('polls while a file is processing, then shows it ready and stops polling', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    try {
+      serverFiles = [{ ...stored('f1', 'call.mp4'), kind: 'RECORDING', status: 'PROCESSING' }]
+      renderButton()
+      const dialog = await openDialog()
+      expect(await within(dialog).findByText('Processing')).toBeInTheDocument()
+      const listCalls = () => fetchMock.mock.calls.filter(([url]) => url === '/api/meetings/m1/files').length
+      const before = listCalls()
+
+      serverFiles = [
+        { ...stored('f1', 'call.mp4'), kind: 'RECORDING', detectedContentType: 'video/mp4', durationMs: 65_000 },
+      ]
+      await act(() => vi.advanceTimersByTimeAsync(2100))
+
+      expect(await within(dialog).findByText('Ready')).toBeInTheDocument()
+      expect(within(dialog).getByText(/1 min 5 s/)).toBeInTheDocument()
+      expect(listCalls()).toBeGreaterThan(before)
+
+      const after = listCalls()
+      await act(() => vi.advanceTimersByTimeAsync(10_000))
+      expect(listCalls()).toBe(after)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

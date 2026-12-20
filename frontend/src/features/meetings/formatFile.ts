@@ -33,3 +33,45 @@ const uploadedAtFormat = new Intl.DateTimeFormat(LOCALE, {
 export function formatUploadedAt(iso: string): string {
   return uploadedAtFormat.format(new Date(iso))
 }
+
+/** A recording's length for people: "45 s", "4 min 5 s", "1 h 2 min". Rounded to the second. */
+export function formatDuration(ms: number): string {
+  const total = Math.max(0, Math.round(ms / 1000))
+  const hours = Math.floor(total / 3600)
+  const minutes = Math.floor((total % 3600) / 60)
+  const seconds = total % 60
+  if (hours > 0) return minutes > 0 ? `${hours} h ${minutes} min` : `${hours} h`
+  if (minutes > 0) return seconds > 0 ? `${minutes} min ${seconds} s` : `${minutes} min`
+  return `${seconds} s`
+}
+
+/** "1 page" or "12 pages". */
+export function formatPageCount(pages: number): string {
+  return pages === 1 ? '1 page' : `${pages} pages`
+}
+
+const CONTENT_TYPE_LABELS: Record<string, string> = {
+  'video/mp4': 'MP4',
+  'audio/mp4': 'M4A',
+  'video/webm': 'WebM',
+  'audio/webm': 'WebM',
+  'video/x-matroska': 'WebM',
+  'video/quicktime': 'MOV',
+  'audio/mpeg': 'MP3',
+  'audio/vnd.wave': 'WAV',
+  'audio/x-wav': 'WAV',
+  'audio/wav': 'WAV',
+  'application/pdf': 'PDF',
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document': 'Word document',
+  'application/vnd.openxmlformats-officedocument.presentationml.presentation': 'PowerPoint presentation',
+  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': 'Excel spreadsheet',
+  'text/plain': 'Text',
+  'text/markdown': 'Markdown',
+  'image/png': 'PNG',
+  'image/jpeg': 'JPEG',
+}
+
+/** A detected content type for people: "application/pdf" becomes "PDF". Unknown types show as they are. */
+export function formatContentType(contentType: string): string {
+  return CONTENT_TYPE_LABELS[contentType] ?? contentType
+}
