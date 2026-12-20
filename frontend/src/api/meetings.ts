@@ -39,3 +39,12 @@ export function useCreateMeeting() {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: meetingKeys.all }),
   })
 }
+
+/** Deletes a meeting together with its files, then refreshes the meetings list. */
+export function useDeleteMeeting() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (meeting: Pick<Meeting, 'id' | 'title'>) => api<void>(`/meetings/${meeting.id}`, { method: 'DELETE' }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: meetingKeys.all }),
+  })
+}

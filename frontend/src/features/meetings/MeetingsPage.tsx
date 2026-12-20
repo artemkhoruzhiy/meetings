@@ -1,6 +1,6 @@
-import { useEffect } from 'react'
-import { Alert, Card, Chip, Skeleton } from '@heroui/react'
-import { useMeetings, type Meeting } from '@/api/meetings'
+import { useEffect, useState } from 'react'
+import { AlertDialog, Alert, Button, Card, Chip, Skeleton } from '@heroui/react'
+import { useDeleteMeeting, useMeetings, type Meeting } from '@/api/meetings'
 import { upcomingMeetings } from './upcoming'
 import { useNow } from '@/lib/useNow'
 import { CreateMeetingForm } from './CreateMeetingForm'
@@ -67,24 +67,99 @@ export function MeetingsPage() {
 
 function MeetingRow({ meeting, now }: { meeting: Meeting; now: number }) {
   const inProgress = new Date(meeting.startsAt).getTime() <= now
+  const remove = useDeleteMeeting()
   return (
-    <Card className="flex-row items-center gap-3 px-4 py-3">
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="flex items-center gap-2">
-          <Card.Title className="min-w-0 break-words">{meeting.title}</Card.Title>
-          {inProgress && (
-            <Chip size="sm" variant="soft" color="success" className="shrink-0">
-              Now
-            </Chip>
-          )}
+    <Card className="gap-2 px-4 py-3">
+      <div className="flex items-center gap-3">
+        <div className="min-w-0 flex-1 space-y-1">
+          <div className="flex items-center gap-2">
+            <Card.Title className="min-w-0 break-words">{meeting.title}</Card.Title>
+            {inProgress && (
+              <Chip size="sm" variant="soft" color="success" className="shrink-0">
+                Now
+              </Chip>
+            )}
+          </div>
+          <Card.Description className="tabular-nums">
+            <time dateTime={meeting.startsAt}>{formatTimeRange(meeting.startsAt, meeting.endsAt)}</time>
+            {meeting.fileCount > 0 && ` · ${meeting.fileCount} ${meeting.fileCount === 1 ? 'file' : 'files'}`}
+            {remove.isPending && ' · Deleting…'}
+          </Card.Description>
         </div>
-        <Card.Description className="tabular-nums">
-          <time dateTime={meeting.startsAt}>{formatTimeRange(meeting.startsAt, meeting.endsAt)}</time>
-          {meeting.fileCount > 0 && ` · ${meeting.fileCount} ${meeting.fileCount === 1 ? 'file' : 'files'}`}
-        </Card.Description>
+        <MeetingFilesButton meeting={meeting} />
+        <DeleteMeetingButton meeting={meeting} deleting={remove.isPending} onDelete={() => remove.mutate(meeting)} />
       </div>
-      <MeetingFilesButton meeting={meeting} />
+      {remove.error && (
+        <Alert status="danger" role="alert">
+          <Alert.Indicator />
+          <Alert.Content className="min-w-0">
+            <Alert.Title className="wrap-anywhere">Couldn't delete {meeting.title}</Alert.Title>
+            <Alert.Description>{remove.error.message}</Alert.Description>
+          </Alert.Content>
+        </Alert>
+      )}
     </Card>
+  )
+}
+
+/** The "Delete" button on a meeting row. It asks first, and says how many files go with the meeting. */
+function DeleteMeetingButton({
+  meeting,
+  deleting,
+  onDelete,
+}: {
+  meeting: Meeting
+  deleting: boolean
+  onDelete: () => void
+}) {
+  const [confirming, setConfirming] = useState(false)
+  const { fileCount } = meeting
+  return (
+    <>
+      <Button
+        variant="danger-soft"
+        size="sm"
+        aria-label={`Delete ${meeting.title}`}
+        isDisabled={deleting}
+        className="shrink-0 max-sm:min-h-11"
+        onPress={() => setConfirming(true)}
+      >
+        Delete
+      </Button>
+      <AlertDialog>
+        <AlertDialog.Backdrop isOpen={confirming} onOpenChange={setConfirming}>
+          <AlertDialog.Container>
+            <AlertDialog.Dialog className="sm:max-w-sm">
+              <AlertDialog.Header>
+                <AlertDialog.Icon status="danger" />
+                <AlertDialog.Heading>Delete this meeting?</AlertDialog.Heading>
+              </AlertDialog.Header>
+              <AlertDialog.Body>
+                <p className="wrap-anywhere">
+                  {meeting.title} will be deleted for good
+                  {fileCount > 0 && `, together with its ${fileCount === 1 ? 'file' : `${fileCount} files`}`}.
+                </p>
+              </AlertDialog.Body>
+              <AlertDialog.Footer>
+                <Button slot="close" variant="tertiary" className="max-sm:min-h-11">
+                  Cancel
+                </Button>
+                <Button
+                  variant="danger"
+                  className="max-sm:min-h-11"
+                  onPress={() => {
+                    setConfirming(false)
+                    onDelete()
+                  }}
+                >
+                  Delete meeting
+                </Button>
+              </AlertDialog.Footer>
+            </AlertDialog.Dialog>
+          </AlertDialog.Container>
+        </AlertDialog.Backdrop>
+      </AlertDialog>
+    </>
   )
 }
 
