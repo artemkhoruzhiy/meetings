@@ -7,6 +7,7 @@ import org.springframework.http.ProblemDetail;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.multipart.support.MissingServletRequestPartException;
 
 /** Maps domain exceptions to RFC 9457 problem-detail responses. */
 @RestControllerAdvice
@@ -38,6 +39,12 @@ public class GlobalExceptionHandler {
         ex.getBindingResult().getFieldErrors().forEach(e -> errors.putIfAbsent(e.getField(), e.getDefaultMessage()));
         problem.setProperty("errors", errors);
         return problem;
+    }
+
+    /** A multipart upload without its {@code file} part. */
+    @ExceptionHandler(MissingServletRequestPartException.class)
+    ProblemDetail handleMissingFile(MissingServletRequestPartException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Choose a file to upload");
     }
 
     @ExceptionHandler(IllegalArgumentException.class)

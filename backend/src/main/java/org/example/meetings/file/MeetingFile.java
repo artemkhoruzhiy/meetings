@@ -1,0 +1,102 @@
+package org.example.meetings.file;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import java.time.Instant;
+import java.util.UUID;
+
+/** A file's metadata. The content is on disk, named after {@link #getId()}, never after the original name. */
+@Entity
+@Table(name = "meeting_files")
+public class MeetingFile {
+
+    static final int MAX_NAME_LENGTH = 255;
+    static final int MAX_CONTENT_TYPE_LENGTH = 255;
+
+    @Id
+    private UUID id;
+
+    /** Kept as an id, like {@code Meeting.ownerId}, so the file feature doesn't load meetings. */
+    @Column(name = "meeting_id", nullable = false, updatable = false)
+    private UUID meetingId;
+
+    @Column(name = "original_name", nullable = false, updatable = false, length = MAX_NAME_LENGTH)
+    private String originalName;
+
+    @Column(name = "size_bytes", nullable = false, updatable = false)
+    private long size;
+
+    /** As the client declared it. Untrusted: never sent back as the download's content type. */
+    @Column(name = "content_type", updatable = false, length = MAX_CONTENT_TYPE_LENGTH)
+    private String contentType;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private MeetingFileStatus status;
+
+    @Column(name = "uploaded_at", nullable = false, updatable = false)
+    private Instant uploadedAt;
+
+    protected MeetingFile() {}
+
+    /**
+     * @param id assigned by the caller, because the content is written to disk under it before the row is saved
+     */
+    public MeetingFile(UUID id, UUID meetingId, String originalName, long size, String contentType) {
+        if (id == null || meetingId == null) {
+            throw new IllegalArgumentException("A file must have an id and a meeting");
+        }
+        if (originalName == null || originalName.isBlank()) {
+            throw new IllegalArgumentException("The file must have a name");
+        }
+        if (originalName.length() > MAX_NAME_LENGTH) {
+            throw new IllegalArgumentException(
+                    "The file name is too long. Use a name of at most " + MAX_NAME_LENGTH + " characters");
+        }
+        if (size < 0) {
+            throw new IllegalArgumentException("File size can't be negative");
+        }
+        this.id = id;
+        this.meetingId = meetingId;
+        this.originalName = originalName;
+        this.size = size;
+        this.contentType =
+                contentType == null || contentType.isBlank() || contentType.length() > MAX_CONTENT_TYPE_LENGTH
+                        ? null
+                        : contentType;
+        this.status = MeetingFileStatus.READY;
+        this.uploadedAt = Instant.now();
+    }
+
+    public UUID getId() {
+        return id;
+    }
+
+    public UUID getMeetingId() {
+        return meetingId;
+    }
+
+    public String getOriginalName() {
+        return originalName;
+    }
+
+    public long getSize() {
+        return size;
+    }
+
+    public String getContentType() {
+        return contentType;
+    }
+
+    public MeetingFileStatus getStatus() {
+        return status;
+    }
+
+    public Instant getUploadedAt() {
+        return uploadedAt;
+    }
+}

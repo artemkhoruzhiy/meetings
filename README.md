@@ -26,4 +26,4 @@ cd frontend && npm install && npm run dev   # UI on :5173, proxies /api and /ws 
 
 `npm install` in `frontend/` also installs the Git pre-commit hook ([lefthook](https://lefthook.dev), config in `lefthook.yml`). On each commit it fixes the staged files and re-stages them: oxlint `--fix` and Prettier for `frontend/`, Spotless for `backend/` Java. The commit is blocked only by problems that can't be fixed automatically. Skip it once with `LEFTHOOK=0 git commit ...`.
 
-Backend config is overridable via env vars: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `CORS_ALLOWED_ORIGINS`, `JWT_SECRET` (HS256 key, at least 32 bytes; the default is for local dev only), `JWT_TTL` (default `1h`).
+Backend config is overridable via env vars: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `CORS_ALLOWED_ORIGINS`, `JWT_SECRET` (HS256 key, at least 32 bytes; the default is for local dev only), `JWT_TTL` (default `1h`), `STORAGE_DIR` (where uploaded meeting files are stored; default `~/.meetings/files`, created at startup).

@@ -27,8 +27,9 @@ Useful endpoints while the app runs: `/swagger-ui.html`, `/api-docs` (OpenAPI JS
 Code is in `org.example.meetings`, organised by feature:
 
 - `<feature>/` (e.g. `meeting/`) holds the entity, `*Repository`, `*Service`, `*Controller` and a `*Dtos` final class containing nested request/response `record`s.
+- `file/` holds meeting files: the `MeetingFile` metadata entity, `FileStorage` (content on disk) and `StorageProperties` (`app.storage.*`). It depends on `meeting/` only through `MeetingService.requireOwned`.
 - `auth/` holds the `User` entity, registration, login and `/me` (`AuthService` issues JWTs), and `JwtProperties` (`app.jwt.*`).
-- `config/` holds framework config: `WebConfig` (CORS for `/api/**`), `WebSocketConfig` (STOMP), `SecurityConfig` (filter chain, BCrypt `PasswordEncoder`, HS256 `JwtEncoder`/`JwtDecoder`) and `ProblemDetailAuthenticationEntryPoint`.
+- `config/` holds framework config: `WebConfig` (CORS for `/api/**`), `WebSocketConfig` (STOMP), `SecurityConfig` (filter chain, BCrypt `PasswordEncoder`, HS256 `JwtEncoder`/`JwtDecoder`), `StorageConfig` (creates the storage directory, multipart settings) and `ProblemDetailAuthenticationEntryPoint`.
 - `common/` holds shared exceptions and `GlobalExceptionHandler`.
 
 ## Auth
@@ -37,7 +38,7 @@ Spring Security runs as a stateless OAuth2 resource server (`spring-boot-starter
 
 - **Public routes** are listed in `SecurityConfig.securityFilterChain`; everything else requires a valid token. When adding a public endpoint, add it there and cover it in `AuthorizationTest`.
 - **Current user.** In a controller, take `@AuthenticationPrincipal Jwt jwt` and pass `CurrentUser.id(jwt)` (the `uid` claim) to the service. The `sub` claim is the login.
-- **Ownership.** Owned entities store an `ownerId` UUID column (a foreign key to `users`, not a JPA relation). Services take the owner id as a parameter and query by it (`findByIdAndOwnerId`), so another user's row is a `NotFoundException`, never a 403.
+- **Ownership.** Owned entities store an `ownerId` UUID column (a foreign key to `users`, not a JPA relation). Services take the owner id as a parameter and query by it (`findByIdAndOwnerId`), so another user's row is a `NotFoundException`, never a 403. Data that hangs off a meeting (files) calls `MeetingService.requireOwned(ownerId, meetingId)` first, then looks the child up by its id and the meeting id.
 - **401s.** Errors raised in the filter chain never reach `GlobalExceptionHandler`. `ProblemDetailAuthenticationEntryPoint` writes their problem-details body and the `WWW-Authenticate: Bearer` header, with fixed messages that don't leak why a token was rejected.
 
 Passwords are 8 to 72 characters, because BCrypt ignores anything past 72 bytes. The signing key comes from `JWT_SECRET`, must be at least 32 bytes, and is checked at startup.
@@ -60,6 +61,15 @@ When adding a feature, copy the `meeting/` layout instead of creating layer-wide
 - Migrations also run on H2 (in PostgreSQL mode) in tests. Stick to SQL that both support, or tests break even though Postgres would accept it.
 - Connection settings come from the environment: `DB_URL`, `DB_USER`, `DB_PASSWORD` (the defaults match `docker-compose.yml`).
 - Tests share one in-memory H2 database for the whole run, so tests must not depend on a clean table. Use unique values instead, e.g. `AuthTestSupport.uniqueLogin()`.
+
+## File storage
+
+- Uploaded content lives on the local disk under `app.storage.directory` (env `STORAGE_DIR`, default `~/.meetings/files`, outside `target/`), laid out as `{directory}/{meetingId}/{fileId}`. Only metadata is in the `meeting_files` table. Paths are built only from UUIDs; the original name is stored in the database and never touches the file system.
+- `StorageConfig` creates the directory at startup and fails if it isn't writable. It also replaces Boot's `MultipartConfigElement` to put multipart temp files in `{directory}/.tmp`, so storing an upload is a rename on the same disk. The other `spring.servlet.multipart.*` settings still apply (limit: 100 MB per file).
+- Uploads take a `MultipartFile` and call `FileStorage.store`, which uses `transferTo`. Never call `getBytes()` or read the whole stream into memory: files are up to 100 MB. Downloads return a `FileSystemResource`, which Spring streams.
+- An upload writes the content first and then saves the row. A transaction synchronization deletes the content if the transaction rolls back.
+- Downloads are always `application/octet-stream`, never the client's declared type, and carry the original name in `Content-Disposition` (`filename*` UTF-8).
+- Tests use `${java.io.tmpdir}/meetings-test-files` (set in `application-test.yml`). MockMvc keeps multipart bodies in memory, so check streaming and memory use against the real server with curl.
 
 ## Real-time
 
