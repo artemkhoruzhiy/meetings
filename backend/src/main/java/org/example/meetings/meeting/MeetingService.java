@@ -1,7 +1,9 @@
 package org.example.meetings.meeting;
 
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.example.meetings.common.NotFoundException;
 import org.example.meetings.meeting.MeetingDtos.CreateMeetingRequest;
 import org.example.meetings.meeting.MeetingDtos.MeetingResponse;
@@ -20,17 +22,26 @@ public class MeetingService {
     }
 
     public List<MeetingResponse> list(UUID ownerId) {
-        return repository.findAllByOwnerIdOrderByStartsAtAsc(ownerId).stream()
-                .map(MeetingResponse::from)
+        var meetings = repository.findAllByOwnerIdOrderByStartsAtAsc(ownerId);
+        var counts = fileCounts(meetings.stream().map(Meeting::getId).toList());
+        return meetings.stream()
+                .map(m -> MeetingResponse.from(m, counts.getOrDefault(m.getId(), 0L)))
                 .toList();
     }
 
     /** Another user's meeting is reported as not found, so its existence isn't revealed. */
     public MeetingResponse get(UUID ownerId, UUID id) {
-        return repository
-                .findByIdAndOwnerId(id, ownerId)
-                .map(MeetingResponse::from)
-                .orElseThrow(() -> notFound(id));
+        var meeting = repository.findByIdAndOwnerId(id, ownerId).orElseThrow(() -> notFound(id));
+        return MeetingResponse.from(meeting, fileCounts(List.of(id)).getOrDefault(id, 0L));
+    }
+
+    private Map<UUID, Long> fileCounts(List<UUID> meetingIds) {
+        if (meetingIds.isEmpty()) {
+            return Map.of();
+        }
+        return repository.countFilesByMeetingIds(meetingIds).stream()
+                .collect(Collectors.toMap(
+                        MeetingRepository.FileCount::getMeetingId, MeetingRepository.FileCount::getCount));
     }
 
     /**
@@ -51,6 +62,7 @@ public class MeetingService {
     public MeetingResponse create(UUID ownerId, CreateMeetingRequest request) {
         var meeting =
                 new Meeting(ownerId, request.title(), request.description(), request.startsAt(), request.endsAt());
-        return MeetingResponse.from(repository.save(meeting));
+        // A new meeting has no files yet.
+        return MeetingResponse.from(repository.save(meeting), 0);
     }
 }

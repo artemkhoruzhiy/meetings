@@ -9,6 +9,7 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.startsWith;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -26,6 +27,9 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -41,7 +45,8 @@ import org.springframework.transaction.support.TransactionSynchronizationManager
 
 /**
  * Files belong to a meeting, and only the meeting's owner can upload, list or download them. Another user's meeting or
- * file answers 404, like a missing one. Content is stored under a server-generated name, never the client's.
+ * file answers 404, like a missing one. Content is stored under a server-generated name, never the client's. Only the
+ * supported types are accepted, each sorted into recordings and materials.
  */
 @SpringBootTest
 @ActiveProfiles("test")
@@ -118,7 +123,7 @@ class MeetingFileControllerTest {
 
         @Test
         void keepsATraversalNameOnlyAsMetadata() throws Exception {
-            var id = uploadedId(token, meetingId, file("../../etc/passwd", "text/plain", "root:x:0:0"));
+            var id = uploadedId(token, meetingId, file("../../etc/passwd.txt", "text/plain", "root:x:0:0"));
 
             var onDisk = storage.directory().resolve(meetingId).resolve(id);
             assertThat(onDisk.normalize()).startsWith(storage.directory());
@@ -127,12 +132,20 @@ class MeetingFileControllerTest {
             mvc.perform(get("/api/meetings/{m}/files", meetingId).with(bearer(token)))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$[0].id").value(id))
-                    .andExpect(jsonPath("$[0].name").value("../../etc/passwd"));
+                    .andExpect(jsonPath("$[0].name").value("../../etc/passwd.txt"));
+        }
+
+        @Test
+        void rejectsATraversalNameWithoutASupportedExtensionBeforeWritingAnything() throws Exception {
+            upload(token, meetingId, file("../../etc/passwd", "text/plain", "root:x:0:0"))
+                    .andExpect(status().isUnsupportedMediaType());
+
+            assertThat(storage.directory().resolve(meetingId)).doesNotExist();
         }
 
         @Test
         void acceptsAFileWithoutADeclaredType() throws Exception {
-            upload(token, meetingId, new MockMultipartFile("file", "README", null, "x".getBytes()))
+            upload(token, meetingId, new MockMultipartFile("file", "README.md", null, "x".getBytes()))
                     .andExpect(status().isCreated())
                     .andExpect(jsonPath("$.contentType").doesNotExist());
         }
@@ -171,6 +184,169 @@ class MeetingFileControllerTest {
         void returns401WithoutAToken() throws Exception {
             mvc.perform(multipart("/api/meetings/{m}/files", meetingId).file(file("a.txt", "text/plain", "x")))
                     .andExpect(status().isUnauthorized());
+        }
+    }
+
+    @Nested
+    class FileTypes {
+
+        @ParameterizedTest
+        @CsvSource({
+            "talk.mp4, video/mp4, RECORDING",
+            "talk.webm, video/webm, RECORDING",
+            "talk.mov, video/quicktime, RECORDING",
+            "talk.mp3, audio/mpeg, RECORDING",
+            "talk.m4a, audio/x-m4a, RECORDING",
+            "talk.wav, audio/wav, RECORDING",
+            "slides.pdf, application/pdf, MATERIAL",
+            "notes.docx, application/vnd.openxmlformats-officedocument.wordprocessingml.document, MATERIAL",
+            "deck.pptx, application/vnd.openxmlformats-officedocument.presentationml.presentation, MATERIAL",
+            "budget.xlsx, application/vnd.openxmlformats-officedocument.spreadsheetml.sheet, MATERIAL",
+            "notes.txt, text/plain, MATERIAL",
+            "notes.md, text/markdown, MATERIAL",
+            "board.png, image/png, MATERIAL",
+            "board.jpg, image/jpeg, MATERIAL",
+            "BOARD.JPEG, image/jpeg, MATERIAL",
+        })
+        void acceptsEachSupportedTypeAndReportsItsKind(String name, String type, String kind) throws Exception {
+            upload(token, meetingId, file(name, type, "x"))
+                    .andExpect(status().isCreated())
+                    .andExpect(jsonPath("$.kind").value(kind));
+        }
+
+        @Test
+        void listsTheKind() throws Exception {
+            uploadedId(token, meetingId, file("talk.mp4", "video/mp4", "x"));
+
+            mvc.perform(get("/api/meetings/{m}/files", meetingId).with(bearer(token)))
+                    .andExpect(jsonPath("$[0].kind").value("RECORDING"));
+        }
+
+        @ParameterizedTest
+        @ValueSource(strings = {"", "application/octet-stream", "text/plain; charset=UTF-8"})
+        void acceptsAnUnspecificOrParameterisedDeclaredType(String type) throws Exception {
+            upload(token, meetingId, file("notes.md", type, "x")).andExpect(status().isCreated());
+        }
+
+        @Test
+        void rejectsAnUnsupportedExtensionWith415ListingTheSupportedTypes() throws Exception {
+            upload(token, meetingId, file("setup.exe", "application/octet-stream", "MZ"))
+                    .andExpect(status().isUnsupportedMediaType())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON))
+                    .andExpect(jsonPath("$.detail")
+                            .value("This type of file is not supported. Upload one of: MP4, WebM, MOV, MP3, M4A,"
+                                    + " WAV, PDF, DOCX, PPTX, XLSX, TXT, Markdown, PNG, JPEG"));
+
+            assertThat(storage.directory().resolve(meetingId)).doesNotExist();
+            mvc.perform(get("/api/meetings/{m}/files", meetingId).with(bearer(token)))
+                    .andExpect(jsonPath("$", hasSize(0)));
+        }
+
+        @Test
+        void rejectsADeclaredTypeThatContradictsTheExtension() throws Exception {
+            upload(token, meetingId, file("talk.mp4", "application/x-msdownload", "MZ"))
+                    .andExpect(status().isUnsupportedMediaType());
+        }
+
+        @Test
+        void rejectsAFileWithoutAnExtension() throws Exception {
+            upload(token, meetingId, file("README", null, "x")).andExpect(status().isUnsupportedMediaType());
+        }
+
+        @Test
+        void answers404NotTheTypeErrorForAnotherUsersMeeting() throws Exception {
+            upload(obtainToken(mvc), meetingId, file("setup.exe", null, "MZ")).andExpect(status().isNotFound());
+        }
+    }
+
+    @Nested
+    class Delete {
+
+        @Test
+        void returns204AndRemovesTheRowAndTheContent() throws Exception {
+            var id = uploadedId(token, meetingId, file("a.txt", "text/plain", "x"));
+            var onDisk = storage.directory().resolve(meetingId).resolve(id);
+            assertThat(onDisk).isRegularFile();
+
+            mvc.perform(delete("/api/meetings/{m}/files/{f}", meetingId, id).with(bearer(token)))
+                    .andExpect(status().isNoContent());
+
+            assertThat(onDisk).doesNotExist();
+            mvc.perform(get("/api/meetings/{m}/files", meetingId).with(bearer(token)))
+                    .andExpect(jsonPath("$", hasSize(0)));
+            mvc.perform(get("/api/meetings/{m}/files/{f}/content", meetingId, id)
+                            .with(bearer(token)))
+                    .andExpect(status().isNotFound());
+            mvc.perform(get("/api/meetings/{m}/files/{f}", meetingId, id).with(bearer(token)))
+                    .andExpect(status().isNotFound());
+        }
+
+        @Test
+        void leavesTheMeetingsOtherFilesAlone() throws Exception {
+            var deleted = uploadedId(token, meetingId, file("gone.txt", "text/plain", "x"));
+            var kept = uploadedId(token, meetingId, file("kept.txt", "text/plain", "y"));
+
+            mvc.perform(delete("/api/meetings/{m}/files/{f}", meetingId, deleted)
+                            .with(bearer(token)))
+                    .andExpect(status().isNoContent());
+
+            mvc.perform(get("/api/meetings/{m}/files", meetingId).with(bearer(token)))
+                    .andExpect(jsonPath("$[*].name", contains("kept.txt")));
+            assertThat(storage.directory().resolve(meetingId).resolve(kept)).isRegularFile();
+        }
+
+        @Test
+        void returns404TheSecondTime() throws Exception {
+            var id = uploadedId(token, meetingId, file("a.txt", "text/plain", "x"));
+            mvc.perform(delete("/api/meetings/{m}/files/{f}", meetingId, id).with(bearer(token)))
+                    .andExpect(status().isNoContent());
+
+            mvc.perform(delete("/api/meetings/{m}/files/{f}", meetingId, id).with(bearer(token)))
+                    .andExpect(status().isNotFound())
+                    .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_PROBLEM_JSON));
+        }
+
+        @Test
+        void succeedsWhenTheContentIsAlreadyGoneFromDisk() throws Exception {
+            var id = uploadedId(token, meetingId, file("a.txt", "text/plain", "x"));
+            Files.delete(storage.directory().resolve(meetingId).resolve(id));
+
+            mvc.perform(delete("/api/meetings/{m}/files/{f}", meetingId, id).with(bearer(token)))
+                    .andExpect(status().isNoContent());
+        }
+
+        @Test
+        void returns404AndKeepsTheFileForAnotherUser() throws Exception {
+            var id = uploadedId(token, meetingId, file("a.txt", "text/plain", "x"));
+            var otherToken = obtainToken(mvc);
+            var otherMeeting = createMeeting(otherToken);
+
+            mvc.perform(delete("/api/meetings/{m}/files/{f}", meetingId, id).with(bearer(otherToken)))
+                    .andExpect(status().isNotFound());
+            mvc.perform(delete("/api/meetings/{m}/files/{f}", otherMeeting, id).with(bearer(otherToken)))
+                    .andExpect(status().isNotFound());
+
+            assertThat(storage.directory().resolve(meetingId).resolve(id)).isRegularFile();
+            mvc.perform(get("/api/meetings/{m}/files", meetingId).with(bearer(token)))
+                    .andExpect(jsonPath("$", hasSize(1)));
+        }
+
+        @Test
+        void returns404ForAFileOfAnotherMeetingOfTheSameUser() throws Exception {
+            var id = uploadedId(token, meetingId, file("a.txt", "text/plain", "x"));
+
+            mvc.perform(delete("/api/meetings/{m}/files/{f}", createMeeting(token), id)
+                            .with(bearer(token)))
+                    .andExpect(status().isNotFound());
+            assertThat(storage.directory().resolve(meetingId).resolve(id)).isRegularFile();
+        }
+
+        @Test
+        void returns401WithoutAToken() throws Exception {
+            var id = uploadedId(token, meetingId, file("a.txt", "text/plain", "x"));
+
+            mvc.perform(delete("/api/meetings/{m}/files/{f}", meetingId, id)).andExpect(status().isUnauthorized());
+            assertThat(storage.directory().resolve(meetingId).resolve(id)).isRegularFile();
         }
     }
 
@@ -268,7 +444,7 @@ class MeetingFileControllerTest {
 
         @Test
         void neverEchoesTheDeclaredType() throws Exception {
-            var id = uploadedId(token, meetingId, file("page.html", "text/html", "<script>alert(1)</script>"));
+            var id = uploadedId(token, meetingId, file("notes.txt", "text/plain", "<script>alert(1)</script>"));
 
             mvc.perform(get("/api/meetings/{m}/files/{f}/content", meetingId, id)
                             .with(bearer(token)))

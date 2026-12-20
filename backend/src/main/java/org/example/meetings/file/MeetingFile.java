@@ -35,6 +35,11 @@ public class MeetingFile {
     @Column(name = "content_type", updatable = false, length = MAX_CONTENT_TYPE_LENGTH)
     private String contentType;
 
+    /** Null only for files stored before types were checked, whose extension isn't supported. */
+    @Enumerated(EnumType.STRING)
+    @Column(length = 20)
+    private MeetingFileKind kind;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private MeetingFileStatus status;
@@ -47,9 +52,10 @@ public class MeetingFile {
     /**
      * @param id assigned by the caller, because the content is written to disk under it before the row is saved
      */
-    public MeetingFile(UUID id, UUID meetingId, String originalName, long size, String contentType) {
-        if (id == null || meetingId == null) {
-            throw new IllegalArgumentException("A file must have an id and a meeting");
+    public MeetingFile(
+            UUID id, UUID meetingId, String originalName, long size, String contentType, MeetingFileKind kind) {
+        if (id == null || meetingId == null || kind == null) {
+            throw new IllegalArgumentException("A file must have an id, a meeting and a kind");
         }
         if (originalName == null || originalName.isBlank()) {
             throw new IllegalArgumentException("The file must have a name");
@@ -69,6 +75,7 @@ public class MeetingFile {
                 contentType == null || contentType.isBlank() || contentType.length() > MAX_CONTENT_TYPE_LENGTH
                         ? null
                         : contentType;
+        this.kind = kind;
         this.status = MeetingFileStatus.READY;
         // Postgres keeps microseconds, so round here: the 201 then shows the same time a later list does.
         this.uploadedAt = Instant.now().truncatedTo(ChronoUnit.MICROS);
@@ -92,6 +99,10 @@ public class MeetingFile {
 
     public String getContentType() {
         return contentType;
+    }
+
+    public MeetingFileKind getKind() {
+        return kind;
     }
 
     public MeetingFileStatus getStatus() {

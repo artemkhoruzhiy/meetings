@@ -76,7 +76,7 @@ class MeetingFileUploadOverHttpTest {
 
     @Test
     void answers413WithProblemDetailsOverTheLimit() throws Exception {
-        var response = upload("big.bin", new byte[1500]);
+        var response = upload("big.mp4", new byte[1500]);
 
         assertThat(response.statusCode()).isEqualTo(413);
         assertThat(response.headers().firstValue("Content-Type"))
@@ -86,6 +86,18 @@ class MeetingFileUploadOverHttpTest {
         mvc.perform(get("/api/meetings/{m}/files", meetingId).with(bearer(token)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$").isEmpty());
+    }
+
+    /**
+     * Tomcat stops reading a rejected body after {@code server.tomcat.max-swallow-size} and closes the connection.
+     * With its 2 MB default, a client sending more than that would see a reset connection instead of the 413.
+     */
+    @Test
+    void answers413RatherThanResettingTheConnectionForAFileOverTwoMegabytes() throws Exception {
+        var response = upload("big.mp4", new byte[5 * 1024 * 1024]);
+
+        assertThat(response.statusCode()).isEqualTo(413);
+        assertThat(JsonPath.<String>read(response.body(), "$.detail")).startsWith("The file is too large");
     }
 
     /** Sends one {@code file} part, with the file name written as raw UTF-8 bytes like browsers and curl do. */

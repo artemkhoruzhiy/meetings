@@ -103,7 +103,7 @@ A meeting's recording and its materials (agenda, slides, notes) are scattered ac
 10. All file endpoints return 404 for another user's meeting or file, and 401 without a token.
 11. After a backend restart, previously uploaded files are still listed and downloadable.
 12. The backend's heap usage does not grow by the size of the file while uploading or downloading a 90 MB file.
-13. A file uploaded with the name `../../etc/passwd` is stored inside the storage directory and is shown with its original name.
+13. A file uploaded with the name `../../etc/passwd.txt` is stored inside the storage directory and is shown with its original name.
 14. A meeting owner can delete a meeting from the meetings list after a confirmation that shows its file count. The meeting leaves the list without reloading the page.
 15. After a meeting is deleted, its files are gone from the database and their content is no longer on disk. The meeting's file endpoints and downloads of its files return 404. Other meetings' files are untouched.
 16. `DELETE /api/meetings/{id}` returns 404 for another user's meeting or a missing one, and 401 without a token. It does not change anything in those cases.

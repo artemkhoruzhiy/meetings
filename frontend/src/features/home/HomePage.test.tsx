@@ -20,6 +20,7 @@ function meeting(id: string, startOffsetHours: number, title = `Meeting ${id}`):
     startsAt: new Date(start).toISOString(),
     endsAt: new Date(start + hour).toISOString(),
     createdAt: new Date().toISOString(),
+    fileCount: 0,
   }
 }
 
