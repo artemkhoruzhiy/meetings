@@ -1,42 +1,61 @@
 {
-  "version": 2,
   "skills": {
     "git-commit": {
-      "source": "github/awesome-copilot",
-      "sourceType": "github",
+      "commit": "43a11657b19afaa96568f4736a14f80583b8f583",
+      "computedHash": "90716f49501831c6c0679509b295495021eae83923d6a39035ce7c2d9cd2e8f2",
       "skillPath": "skills/git-commit/SKILL.md",
-      "computedHash": "90716f49501831c6c0679509b295495021eae83923d6a39035ce7c2d9cd2e8f2"
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
+    "grill-me": {
+      "commit": "c31e1691f9d22911b0819d8bf8e4624fdf190a9f",
+      "computedHash": "ab1acb9fbd9eaee03da254abb8a8de228d1e7a07475fe959da4a5eefa34ea4b9",
+      "skillPath": "skills/productivity/grill-me/SKILL.md",
+      "source": "mattpocock/skills",
+      "sourceType": "github"
     },
     "heroui-react": {
-      "source": "heroui-inc/heroui",
-      "sourceType": "github",
+      "commit": "1779d14600e21bb7a2bcffe18f847fe00cd6f8b0",
+      "computedHash": "92d0ba29cb5e866f9174f780a452d874ed8ec890c594772664ba38ce1e61c505",
       "skillPath": "skills/heroui-react/SKILL.md",
-      "computedHash": "30701672e3efefe0e1fbeaadd118010d18b697db674d87ac24103e0a470064a9"
+      "source": "heroui-inc/heroui",
+      "sourceType": "github"
     },
     "java-springboot": {
-      "source": "github/awesome-copilot",
-      "sourceType": "github",
+      "commit": "43a11657b19afaa96568f4736a14f80583b8f583",
+      "computedHash": "7a3a5343773c126e788966041eca919180e3347f01b66d5dea8dd9923cafd897",
       "skillPath": "skills/java-springboot/SKILL.md",
-      "computedHash": "7a3a5343773c126e788966041eca919180e3347f01b66d5dea8dd9923cafd897"
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
+    },
+    "prd": {
+      "commit": "43a11657b19afaa96568f4736a14f80583b8f583",
+      "computedHash": "424b3e518d548708e4a2d3124ab9b7b57c0f0d9261bef6e7c91ad4dd7c9e0840",
+      "skillPath": "skills/prd/SKILL.md",
+      "source": "github/awesome-copilot",
+      "sourceType": "github"
     },
     "requesting-code-review": {
-      "source": "obra/superpowers",
-      "sourceType": "github",
+      "commit": "22f0b463e7a5e579904dd6211a520321035526f7",
+      "computedHash": "32bcc25e8c3315d0150f646ee0067c9d4bfbc7719c34012db9c202e17cce8a14",
       "skillPath": "skills/requesting-code-review/SKILL.md",
-      "computedHash": "32bcc25e8c3315d0150f646ee0067c9d4bfbc7719c34012db9c202e17cce8a14"
+      "source": "obra/superpowers",
+      "sourceType": "github"
     },
     "ui-ux-pro-max": {
-      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
-      "commit": "f76d1653d7467fc11fb9d9d79295a421c92ab958",
-      "sourceType": "github",
+      "commit": "10c940056cce709c05df020b40e7113d62b3a30e",
+      "computedHash": "608f852279c8d796c1e59ddb5a020c1d4f50918d4fea47fe0a8bc6571729cf59",
       "skillPath": ".claude/skills/ui-ux-pro-max/SKILL.md",
-      "computedHash": "e521187cf7538619acb336c79ba3dc12f7b2670e6a8f03db59167b5f1c603906"
+      "source": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "sourceType": "github"
     },
     "vercel-react-best-practices": {
-      "source": "vercel-labs/agent-skills",
-      "sourceType": "github",
+      "commit": "5a37a6329fbad3666c3207392a6a7c0110e92efb",
+      "computedHash": "7991ed4fbecdac23f47c1a40c243e00a212a9e7f3604db93959b3ae11dffe299",
       "skillPath": "skills/react-best-practices/SKILL.md",
-      "computedHash": "7991ed4fbecdac23f47c1a40c243e00a212a9e7f3604db93959b3ae11dffe299"
+      "source": "vercel-labs/agent-skills",
+      "sourceType": "github"
     }
-  }
+  },
+  "version": 2
 }
