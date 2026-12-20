@@ -1,10 +1,10 @@
 import { useEffect } from 'react'
-import { Alert, Card, Skeleton } from '@heroui/react'
+import { Alert, Card, Chip, Skeleton } from '@heroui/react'
 import { useMeetings, type Meeting } from '@/api/meetings'
 import { upcomingMeetings } from './upcoming'
 import { useNow } from '@/lib/useNow'
 import { CreateMeetingForm } from './CreateMeetingForm'
-import { MeetingFilesButton } from './MeetingFiles'
+import { MeetingFilesButton } from './MeetingFilesButton'
 import { dayHeading, formatTimeRange, groupByDay } from './formatMeetingTime'
 
 export function MeetingsPage() {
@@ -73,9 +73,9 @@ function MeetingRow({ meeting, now }: { meeting: Meeting; now: number }) {
         <div className="flex items-center gap-2">
           <Card.Title className="min-w-0 break-words">{meeting.title}</Card.Title>
           {inProgress && (
-            <span className="shrink-0 rounded-full bg-success-soft px-2 py-0.5 text-xs font-medium text-success-soft-foreground">
+            <Chip size="sm" variant="soft" color="success" className="shrink-0">
               Now
-            </span>
+            </Chip>
           )}
         </div>
         <Card.Description className="tabular-nums">

@@ -81,17 +81,16 @@ function UploadList({ uploads, onDismiss }: { uploads: FileUpload[]; onDismiss: 
         {uploads.map((u) => (
           <li key={u.id}>
             {u.state === 'failed' ? (
-              <div className="flex items-start gap-2">
-                <div className="min-w-0 flex-1 text-sm">
-                  <p className="font-medium break-all text-foreground">{u.name}</p>
-                  <p className="text-danger" role="alert">
-                    Upload failed: {u.error}
-                  </p>
-                </div>
+              <Alert status="danger" role="alert">
+                <Alert.Indicator />
+                <Alert.Content className="min-w-0">
+                  <Alert.Title className="wrap-anywhere">Couldn't upload {u.name}</Alert.Title>
+                  <Alert.Description>{u.error}</Alert.Description>
+                </Alert.Content>
                 <Button variant="tertiary" size="sm" className={TOUCH_TARGET} onPress={() => onDismiss(u.id)}>
                   Dismiss
                 </Button>
-              </div>
+              </Alert>
             ) : (
               <ProgressBar value={u.progress * 100} size="sm">
                 <Label className="min-w-0 truncate">{u.name}</Label>
@@ -145,9 +144,13 @@ function FileList({ meetingId }: { meetingId: string }) {
         </ul>
       )}
       {download.error && (
-        <p className="text-sm text-danger" role="alert">
-          Couldn't download {download.variables?.name}: {download.error.message}
-        </p>
+        <Alert status="danger" role="alert">
+          <Alert.Indicator />
+          <Alert.Content className="min-w-0">
+            <Alert.Title className="wrap-anywhere">Couldn't download {download.variables?.name}</Alert.Title>
+            <Alert.Description>{download.error.message}</Alert.Description>
+          </Alert.Content>
+        </Alert>
       )}
     </section>
   )
@@ -168,7 +171,7 @@ function FileRow({
         <Link
           onPress={onDownload}
           aria-label={`Download ${file.name}`}
-          className={`text-left font-medium break-all underline decoration-1 underline-offset-4 hover:decoration-2 ${TOUCH_TARGET} max-sm:inline-flex max-sm:items-center`}
+          className={`text-left font-medium wrap-anywhere underline decoration-1 underline-offset-4 hover:decoration-2 ${TOUCH_TARGET} max-sm:inline-flex max-sm:items-center`}
         >
           {file.name}
         </Link>

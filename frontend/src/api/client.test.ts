@@ -1,7 +1,6 @@
 import { api, ApiError } from './client'
 import { getToken, setToken } from './token'
-
-const inAnHour = () => new Date(Date.now() + 3600_000).toISOString()
+import { inAnHour } from '@/test/token'
 
 function lastRequestHeaders(fetchMock: ReturnType<typeof vi.fn>): Record<string, string> {
   return fetchMock.mock.calls.at(-1)![1].headers

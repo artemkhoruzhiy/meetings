@@ -2,8 +2,9 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Meeting } from '@/api/meetings'
 import type { MeetingFile } from '@/api/meetingFiles'
+import { stubBlobDownload } from '@/test/download'
 import { FakeXhr } from '@/test/fakeXhr'
-import { MeetingFilesButton } from './MeetingFiles'
+import { MeetingFilesButton } from './MeetingFilesButton'
 
 const meeting: Meeting = {
   id: 'm1',
@@ -112,7 +113,9 @@ test('shows why an upload failed and lets it be dismissed', async () => {
 
   act(() => FakeXhr.requests[0].respond(413, { status: 413, detail: 'The file is larger than 100 MB' }))
 
-  expect(await within(dialog).findByRole('alert')).toHaveTextContent('Upload failed: The file is larger than 100 MB')
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    "Couldn't upload big.mp4The file is larger than 100 MB",
+  )
   fireEvent.click(within(dialog).getByRole('button', { name: 'Dismiss' }))
   expect(within(dialog).queryByText(/big\.mp4/)).not.toBeInTheDocument()
 })
@@ -133,17 +136,27 @@ test('keeps showing upload progress after the dialog is closed and reopened', as
 
 test('clicking a file downloads it under its original name', async () => {
   serverFiles = [stored('f1', 'Отчёт за квартал.pdf')]
-  vi.stubGlobal('URL', Object.assign(URL, { createObjectURL: vi.fn(() => 'blob:x'), revokeObjectURL: vi.fn() }))
-  const saved: string[] = []
-  const click = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(function (this: HTMLAnchorElement) {
-    saved.push(this.download)
-  })
+  const saved = stubBlobDownload()
   renderButton()
   const dialog = await openDialog()
 
   fireEvent.click(await within(dialog).findByRole('link', { name: 'Download Отчёт за квартал.pdf' }))
 
-  await waitFor(() => expect(saved).toEqual(['Отчёт за квартал.pdf']))
+  await waitFor(() => expect(saved.map((s) => s.name)).toEqual(['Отчёт за квартал.pdf']))
   expect(fetchMock).toHaveBeenCalledWith('/api/meetings/m1/files/f1/content', expect.anything())
-  click.mockRestore()
+})
+
+test('says why a download failed', async () => {
+  serverFiles = [stored('f1', 'agenda.pdf')]
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith('/content')
+      ? new Response(JSON.stringify({ status: 404, detail: 'File not found' }), { status: 404 })
+      : new Response(JSON.stringify(serverFiles), { status: 200 }),
+  )
+  renderButton()
+  const dialog = await openDialog()
+
+  fireEvent.click(await within(dialog).findByRole('link', { name: 'Download agenda.pdf' }))
+
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent("Couldn't download agenda.pdfFile not found")
 })

@@ -13,18 +13,19 @@ export class ApiError extends Error {
   }
 }
 
-/** The `Authorization` header for the stored token, or no header without one. */
-export function authHeaders(token: string | null = getToken()): Record<string, string> {
+/** The `Authorization` header for a token, or no header without one. */
+export function authHeaders(token: string | null): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {}
 }
 
 /**
- * Turns a failed response into an `ApiError`. Shared by `api()`, uploads (XMLHttpRequest) and downloads.
+ * Builds the `ApiError` for a failed response, and drops the token if the backend rejected it. Shared by `api()`,
+ * uploads (XMLHttpRequest) and downloads.
  *
  * @param problem the parsed response body, or null if it wasn't JSON
  * @param sentToken whether the request carried a token
  */
-export function failedRequest(status: number, statusText: string, problem: unknown, sentToken: boolean): ApiError {
+export function toApiError(status: number, statusText: string, problem: unknown, sentToken: boolean): ApiError {
   // A 401 on an authenticated call means the token was rejected; dropping it sends the user back to login.
   if (status === 401 && sentToken) clearToken()
   // Backend returns RFC 9457 problem details: { status, detail, errors?, ... }
@@ -38,7 +39,7 @@ export async function apiFetch(path: string, init?: RequestInit): Promise<Respon
   const res = await fetch(`/api${path}`, { ...init, headers: { ...authHeaders(token), ...init?.headers } })
   if (!res.ok) {
     const problem = await res.json().catch(() => null)
-    throw failedRequest(res.status, res.statusText, problem, token !== null)
+    throw toApiError(res.status, res.statusText, problem, token !== null)
   }
   return res
 }

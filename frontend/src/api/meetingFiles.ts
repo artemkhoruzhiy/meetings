@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, apiFetch, ApiError, authHeaders, failedRequest } from './client'
+import { saveFile } from '@/lib/saveFile'
+import { api, apiFetch, ApiError, authHeaders, toApiError } from './client'
 import { getToken } from './token'
 
 // Mirrors MeetingFileDtos on the backend. Replace with generated types once OpenAPI codegen is set up.
@@ -30,18 +31,17 @@ export function useMeetingFiles(meetingId: string) {
   })
 }
 
-interface UploadOptions {
-  /** Called with the fraction sent so far, from 0 to 1. */
-  onProgress?: (fraction: number) => void
-  signal?: AbortSignal
-}
-
 /**
  * Uploads one file. Uses XMLHttpRequest rather than `api()` because `fetch` has no upload progress events. The
  * `File` goes into the form as is, so the browser streams it from disk instead of reading it into memory.
+ *
+ * @param onProgress called with the fraction sent so far, from 0 to 1
  */
-export function uploadMeetingFile(meetingId: string, file: File, options: UploadOptions = {}): Promise<MeetingFile> {
-  const { onProgress, signal } = options
+export function uploadMeetingFile(
+  meetingId: string,
+  file: File,
+  onProgress?: (fraction: number) => void,
+): Promise<MeetingFile> {
   return new Promise((resolve, reject) => {
     const token = getToken()
     const xhr = new XMLHttpRequest()
@@ -55,12 +55,10 @@ export function uploadMeetingFile(meetingId: string, file: File, options: Upload
     xhr.onload = () => {
       const body = parseJson(xhr.responseText)
       if (xhr.status >= 200 && xhr.status < 300) resolve(body as MeetingFile)
-      else reject(failedRequest(xhr.status, xhr.statusText, body, token !== null))
+      else reject(toApiError(xhr.status, xhr.statusText, body, token !== null))
     }
     xhr.onerror = () =>
       reject(new ApiError(0, "The upload didn't reach the server. Check your connection and try again."))
-    xhr.onabort = () => reject(new DOMException('The upload was cancelled', 'AbortError'))
-    signal?.addEventListener('abort', () => xhr.abort(), { once: true })
 
     const form = new FormData()
     form.append('file', file)
@@ -110,8 +108,9 @@ export function useFileUploads(meetingId: string) {
   async function run(id: number, file: File) {
     update(id, { state: 'uploading' })
     try {
-      await uploadMeetingFile(meetingId, file, { onProgress: (progress) => update(id, { progress }) })
+      await uploadMeetingFile(meetingId, file, (progress) => update(id, { progress }))
       update(id, { progress: 1 })
+      // Not a useMutation, so the refresh can't sit in onSuccess: each queued file is its own request.
       await queryClient.invalidateQueries({ queryKey: meetingFileKeys.list(meetingId) })
       remove(id)
     } catch (e) {
@@ -144,25 +143,16 @@ export function useFileUploads(meetingId: string) {
   return { uploads, upload, dismiss: remove }
 }
 
-/**
- * Downloads a file with the bearer token and saves it under its original name. The content passes through a blob,
- * so the browser holds the whole file in memory while saving it.
- */
-export async function downloadMeetingFile(meetingId: string, file: Pick<MeetingFile, 'id' | 'name'>) {
-  const res = await apiFetch(`/meetings/${meetingId}/files/${file.id}/content`)
-  const url = URL.createObjectURL(await res.blob())
-  const link = document.createElement('a')
-  link.href = url
-  link.download = file.name
-  document.body.append(link)
-  link.click()
-  link.remove()
-  // Some browsers start reading the blob only after click() returns, so don't revoke it straight away.
-  setTimeout(() => URL.revokeObjectURL(url), 10_000)
+/** A file's content, fetched with the bearer token. The browser holds the whole file in memory as a blob. */
+export async function fetchMeetingFileContent(meetingId: string, fileId: string): Promise<Blob> {
+  const res = await apiFetch(`/meetings/${meetingId}/files/${fileId}/content`)
+  return res.blob()
 }
 
+/** Downloads a file and saves it under its original name (from the file list, not `Content-Disposition`). */
 export function useDownloadMeetingFile(meetingId: string) {
   return useMutation({
-    mutationFn: (file: Pick<MeetingFile, 'id' | 'name'>) => downloadMeetingFile(meetingId, file),
+    mutationFn: async (file: Pick<MeetingFile, 'id' | 'name'>) =>
+      saveFile(await fetchMeetingFileContent(meetingId, file.id), file.name),
   })
 }

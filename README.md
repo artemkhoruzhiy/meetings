@@ -5,7 +5,7 @@ Video meetings management app.
 | Part | Stack |
 |---|---|
 | `backend/` | Java 25, Spring Boot 4.1, Spring Data JPA, Flyway, PostgreSQL, Spring Security (JWT resource server, BCrypt), WebSocket (STOMP), springdoc OpenAPI |
-| `frontend/` | React 19, TypeScript, Vite, TanStack Query, React Router, Tailwind CSS, HeroUI v3, Vitest |
+| `frontend/` | React 19, TypeScript, Vite, TanStack Query, React Router, Tailwind CSS, HeroUI v3, React Aria Components, Vitest |
 | Infra | Docker Compose: PostgreSQL 17, LiveKit (video) |
 
 ## Prerequisites
