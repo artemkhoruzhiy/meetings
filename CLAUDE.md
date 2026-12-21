@@ -20,7 +20,7 @@ cd backend && ./mvnw spring-boot:run          # :8080
 cd frontend && npm run dev                    # :5173
 ```
 
-Backend and frontend tests do not need Docker, but running the backend does (it needs Postgres). To start only the database: `docker compose up -d postgres`.
+Backend and frontend unit tests do not need Docker, but running the backend does (it needs Postgres), and so do the frontend's Playwright e2e tests (`npm run test:e2e`). To start only the database: `docker compose up -d postgres`.
 
 ## Cross-cutting contracts
 
@@ -72,6 +72,7 @@ Edit the existing text so it describes how the project works now; don't add a ch
 
   The commit fails only on problems that can't be fixed automatically: an oxlint error (warnings pass) or Java Spotless can't parse. To skip the hook once, use `LEFTHOOK=0 git commit`. To run it without committing, use `npx --prefix frontend lefthook run pre-commit`.
 - **Browser-closing hook.** A `Stop` hook (`.claude/hooks/close-browser.mjs`) reads the session transcript when Claude is about to end a turn. If any Playwright MCP tool was called after the last `mcp__playwright__browser_close`, it blocks the stop once and asks Claude to close the browser. The browser stays open between calls within a turn, so multi-step checks keep their page state. Playwright calls made by a subagent land in the subagent's own transcript, which this hook doesn't read, so a subagent that uses the browser must close it itself.
+- **End-to-end tests.** `frontend/e2e/` holds Playwright specs that run against the real stack (see `frontend/CLAUDE.md`). Work red-green: write or update the spec first and watch it fail, make it pass, and run the whole suite (`cd frontend && npm run test:e2e`, Postgres must be up) before every commit that touches app code. Nothing enforces this in Git yet; it is a rule for Claude.
 - `.gitattributes` stores text files with LF line endings and `.cmd`/`.bat` files with CRLF. Keep `mvnw` with LF or it breaks on Unix.
 - Project agent skills (e.g. `heroui-react`, `java-springboot`, `git-commit`) are installed into `.agents/skills/`, with sources and hashes pinned in `skills-lock.json`. Each `.claude/skills/<name>` is a local symlink to `.agents/skills/<name>`. Git records the symlinked files as a second copy rather than as links, so a fresh clone has two copies that nothing keeps in sync. Don't edit skill files by hand; reinstall a skill to update it.
 

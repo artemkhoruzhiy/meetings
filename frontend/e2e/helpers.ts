@@ -1,0 +1,59 @@
+import { expect, type Page } from '@playwright/test'
+
+export const PASSWORD = 'correct-horse-battery'
+
+/** The localStorage key and shape of the stored token; keep in step with src/api/token.ts. */
+const TOKEN_KEY = 'meetings.auth'
+
+/** A login no other test (or earlier run) has used, so tests never share data. */
+export function uniqueLogin(): string {
+  return `e2e-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`
+}
+
+/** Creates an account through the registration form and waits until the app logs in and shows the home page. */
+export async function registerThroughUi(page: Page) {
+  const login = uniqueLogin()
+  await page.goto('/register')
+  await page.getByLabel(/^Login/).fill(login)
+  await page.getByLabel(/^Password/).fill(PASSWORD)
+  await page.getByRole('button', { name: 'Create account' }).click()
+  await expect(page.getByRole('heading', { name: login })).toBeVisible()
+  return login
+}
+
+/** Fills in and submits the login form that is on screen. It doesn't wait for the result. */
+export async function submitLoginForm(page: Page, login: string, password = PASSWORD) {
+  await page.getByLabel(/^Login/).fill(login)
+  await page.getByLabel(/^Password/).fill(password)
+  await page.getByRole('button', { name: 'Log in' }).click()
+}
+
+/** A fresh user who is already logged in, via the API instead of the forms, so tests start fast. */
+export async function loginAsNewUser(page: Page) {
+  const login = uniqueLogin()
+  const register = await page.request.post('/api/auth/register', { data: { login, password: PASSWORD } })
+  expect(register.status()).toBe(201)
+  const response = await page.request.post('/api/auth/login', { data: { login, password: PASSWORD } })
+  expect(response.ok()).toBe(true)
+  const { token, expiresAt } = await response.json()
+  await storeToken(page, token, expiresAt)
+  return login
+}
+
+/** Puts a token in localStorage before any page script runs, as if the user had logged in earlier. */
+export async function storeToken(page: Page, token: string, expiresAt: string) {
+  await page.addInitScript(
+    ([key, value]) => localStorage.setItem(key, value),
+    [TOKEN_KEY, JSON.stringify({ token, expiresAt })],
+  )
+}
+
+/** Creates a meeting through the form on /meetings, starting at the first free slot. */
+export async function createMeeting(page: Page, title: string) {
+  await page.goto('/meetings')
+  await page.getByLabel(/^Title/).fill(title)
+  await page.getByRole('button', { name: /Starts/ }).click()
+  await page.getByRole('option').first().click()
+  await page.getByRole('button', { name: 'Create meeting' }).click()
+  await expect(page.getByRole('heading', { name: title })).toBeVisible()
+}
