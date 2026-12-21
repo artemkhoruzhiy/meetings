@@ -8,6 +8,8 @@ React 19 + TypeScript 7 SPA built with Vite 8. See the root `CLAUDE.md` for the 
 npm run dev                                              # :5173, proxies /api and /ws to :8080
 npm test                                                 # Vitest, single run
 npm run test:watch                                       # Vitest watch mode
+npm run test:e2e                                         # Playwright end-to-end tests against the real stack (see Tests)
+npm run test:e2e:ui                                      # the same in Playwright's UI mode
 npx vitest run src/features/meetings/MeetingsPage.test.tsx        # one file
 npx vitest run -t "renders meetings returned by the API"          # one test by name
 npm run lint                                             # oxlint (config in .oxlintrc.json)
@@ -74,3 +76,13 @@ Do the check through the Playwright MCP server (configured in `.mcp.json`, tools
 ## Tests
 
 Use Vitest with globals (`test`, `expect` and `vi` need no import), jsdom and Testing Library. Mock the network with `vi.stubGlobal('fetch', ...)`, and uploads with `vi.stubGlobal('XMLHttpRequest', FakeXhr)` from `test/fakeXhr.ts` (jsdom fires no upload progress events; the test calls `progress()` and `respond()` on each request in `FakeXhr.requests`). Select files by firing `change` on the dialog's `input[type=file]` with a `files` array. Wrap components that use query hooks in a fresh `QueryClientProvider` per test. The token lives in jsdom's localStorage, so tests that touch auth call `localStorage.clear()` in `beforeEach`. To test routing, render `createMemoryRouter` with `RouterProvider` (see `LoginPage.test.tsx`). Select fields with a regex label (`getByLabelText(/^Login/)`), since HeroUI adds a required marker to the label.
+
+### End-to-end tests (Playwright)
+
+`e2e/*.spec.ts` hold Playwright Test specs (`playwright.config.ts`, Chromium only). They drive the real app through the browser: `auth.spec.ts` (register, log in and out, wrong password, taken login, route guard), `meetings.spec.ts` (create, list, delete, per-user isolation) and `files.spec.ts` (upload, download, delete, rejected types, file counts). Vitest does not pick them up (`e2e/**` is excluded in `vite.config.ts`).
+
+- **They need the whole stack.** Start Postgres first (`docker compose up -d postgres`). Playwright reuses a backend on :8080 and a Vite server on :5173 if they are running, and otherwise starts them itself (`webServer` in the config). The first run on a machine needs `npx playwright install chromium`.
+- **Data.** Tests share one database and never clean it up. Each test makes its own user with a unique login (`uniqueLogin()` in `e2e/helpers.ts`), so tests are independent and can run in parallel. `loginAsNewUser(page)` registers through the API and puts the token in localStorage (same key as `api/token.ts`), so only the auth specs go through the forms.
+- **Selectors.** Use roles and accessible names, e.g. `getByLabel(/^Login/)` (HeroUI adds a required marker to labels) and `getByRole('button', { name: /Starts/ })` (a select's button is named "Select time Starts*"). A meeting's title is a heading; the confirmation dialogs repeat the title in text, so match meetings by heading.
+- **Red-green flow.** For a change to user-facing behaviour, add or update the e2e spec first and run it to see it fail (red), then implement the change and run it again until it passes (green). Before committing any change that touches `frontend/src`, `frontend/e2e` or `backend/src`, run the whole suite (`npm run test:e2e`) and fix what fails; don't commit on red. Restart the backend first after backend changes, because the tests reuse a backend that is already running and would otherwise test old code. Say in the report if the suite couldn't run (for example Postgres is down) instead of skipping it silently.
+- Reports and traces go to `playwright-report/` and `test-results/` (git-ignored). Open a trace with `npx playwright show-trace <trace.zip>`.
