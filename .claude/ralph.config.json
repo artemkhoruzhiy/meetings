@@ -1,0 +1,8 @@
+{
+  "milestone": "Phase 1: Database + Core Upload API",
+  "branch": "feature/phase-1-core-upload-api",
+  "reviewModel": "opus",
+  "prompt": "First read .claude/ralph.md and follow its rules. Take the next open Issue from milestone '{milestone}' and implement it in '{branch}'.",
+  "maxTurns": 50,
+  "maxIterations": 1
+}

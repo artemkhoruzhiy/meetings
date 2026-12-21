@@ -19,5 +19,8 @@ Thumbs.db
 .env.*
 !.env.example
 
+### Ralph loop state ###
+.claude/ralph.iterations.json
+
 ### Playwright MCP ###
 .playwright-mcp/
