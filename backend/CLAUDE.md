@@ -29,6 +29,7 @@ Code is in `org.example.meetings`, organised by feature:
 - `<feature>/` (e.g. `meeting/`) holds the entity, `*Repository`, `*Service`, `*Controller` and a `*Dtos` final class containing nested request/response `record`s.
 - `file/` holds meeting files: the `MeetingFile` metadata entity, `SupportedFileType` (the accepted types and their kind), `FileStorage` (content on disk), `StorageProperties` (`app.storage.*`), and the background check: `FileProcessor`, `FileInspector` and `MediaDurations`. It depends on `meeting/` only through `MeetingService.requireOwned`. In the other direction, `MeetingRepository.countFilesByMeetingIds` counts files for `fileCount` with a JPQL query that names the `MeetingFile` entity, so `meeting/` doesn't import `file/`.
 - `auth/` holds the `User` entity, registration, login and `/me` (`AuthService` issues JWTs), and `JwtProperties` (`app.jwt.*`).
+- `profile/` holds the signed-in user's own settings (`PUT /api/profile`, which sets or clears the display name). It has no entity of its own: it changes `auth/`'s `User` through `UserRepository` and answers with `auth/`'s `UserResponse`. Its endpoints take no user id.
 - `config/` holds framework config: `WebConfig` (CORS for `/api/**`), `WebSocketConfig` (STOMP), `SecurityConfig` (filter chain, BCrypt `PasswordEncoder`, HS256 `JwtEncoder`/`JwtDecoder`), `StorageConfig` (creates the storage directory, multipart settings) and `ProblemDetailAuthenticationEntryPoint`.
 - `common/` holds shared exceptions and `GlobalExceptionHandler`.
 
