@@ -38,7 +38,7 @@ export function HomePage() {
         <div className="min-w-0">
           <p className="text-sm text-muted">Welcome back</p>
           {user ? (
-            <h1 className="text-2xl font-semibold break-words">{user.login}</h1>
+            <h1 className="text-2xl font-semibold break-words">{user.displayName ?? user.login}</h1>
           ) : (
             <Skeleton className="mt-1 h-8 w-56 max-w-full rounded-lg" />
           )}

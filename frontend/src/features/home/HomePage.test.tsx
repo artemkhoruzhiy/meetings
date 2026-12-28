@@ -24,13 +24,13 @@ function meeting(id: string, startOffsetHours: number, title = `Meeting ${id}`):
   }
 }
 
-function stubApi(meetings: Meeting[] | Response) {
+function stubApi(meetings: Meeting[] | Response, displayName: string | null = null) {
   vi.stubGlobal(
     'fetch',
     vi.fn((url: string) => {
       if (url.endsWith('/auth/me')) {
         return Promise.resolve(
-          json({ id: 'u1', login: 'alice@example.com', displayName: null, createdAt: '2026-01-01T00:00:00Z' }),
+          json({ id: 'u1', login: 'alice@example.com', displayName, createdAt: '2026-01-01T00:00:00Z' }),
         )
       }
       return Promise.resolve(Array.isArray(meetings) ? json(meetings) : meetings)
@@ -82,6 +82,13 @@ test('greets the user by login', async () => {
 
   expect(await screen.findByRole('heading', { level: 1, name: 'alice@example.com' })).toBeInTheDocument()
   expect(screen.getByText('Welcome back')).toBeInTheDocument()
+})
+
+test('greets the user by the display name when there is one', async () => {
+  stubApi([], 'Ada Lovelace')
+  renderHome()
+
+  expect(await screen.findByRole('heading', { level: 1, name: 'Ada Lovelace' })).toBeInTheDocument()
 })
 
 test('shows a message instead of zero when nothing is scheduled', async () => {

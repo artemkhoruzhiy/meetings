@@ -90,8 +90,7 @@ test.describe('profile header link', () => {
     await expect(profileLink(page, 'Ada Lovelace')).toBeVisible()
   })
 
-  // Change back to `test` once the home greeting shows the display name (#58).
-  test.fixme('the home page greets the user by the display name', async ({ page }) => {
+  test('the home page greets the user by the display name', async ({ page }) => {
     await loginAsNewUser(page)
     await page.goto('/profile')
     await saveDisplayName(page, 'Ada Lovelace')
