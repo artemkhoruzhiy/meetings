@@ -3,7 +3,7 @@
 ## How to take Issues
 
 - Read the title, body and acceptance criteria.
-- Check that the `branch` from `.claude/ralph.config.json` already exists (if not, create it).
+- Check that the current phase's branch (given in the prompt; see `.claude/ralph.config.json`) exists. If not, create it from an up-to-date `main`.
 - Work only in this branch. Don't create other branches.
 
 ## Commit naming

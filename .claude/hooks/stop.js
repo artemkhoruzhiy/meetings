@@ -67,20 +67,30 @@ if (issues.length > 0) {
   process.exit(0)
 }
 
-// An existing PR (open, merged or closed) means this phase is already finished.
-const prs = JSON.parse(output('gh', ['pr', 'list', '--head', phase.branch, '--state', 'all', '--json', 'number']))
-if (prs.length > 0) process.exit(0)
-
 const reviewModel = config.reviewModel || 'opus'
 const reviewEnv = { ...process.env, RALPH_REVIEW: '1' }
 
-console.log(`✅ Фаза ${counter.phaseIndex + 1} завершена. Создаём PR...`)
-claude(
-  `Создай PR из ветки ${phase.branch} в main с названием 'feat: ${phase.milestone}'.`,
-  ['--model', reviewModel],
-  reviewEnv,
-)
+// Closed, unmerged PRs don't count: the phase still needs one.
+const hasPr = () =>
+  JSON.parse(output('gh', ['pr', 'list', '--head', phase.branch, '--state', 'all', '--json', 'state'])).some(
+    (pr) => pr.state !== 'CLOSED',
+  )
 
+if (!hasPr()) {
+  console.log(`✅ Фаза ${counter.phaseIndex + 1} завершена. Создаём PR...`)
+  claude(
+    `Запушь ветку ${phase.branch} и создай из неё PR в main с названием 'feat: ${phase.milestone}'.`,
+    ['--model', reviewModel],
+    reviewEnv,
+  )
+  // claude can exit successfully without having created the PR; stay on this phase then.
+  if (!hasPr()) {
+    console.error(`PR для ветки ${phase.branch} не создан.`)
+    process.exit(1)
+  }
+}
+
+// The phase advances only after the review, so a failed review is retried by the next run.
 console.log('🔍 Ревью PR...')
 claude(
   `Проведи детальное code review открытого PR из ветки ${phase.branch}. Проверь архитектуру, безопасность, производительность и соответствие PRD. Оставь комментарии в PR через gh cli. Не изменяй файлы.`,
@@ -99,4 +109,6 @@ if (!nextPhase) {
 }
 
 console.log(`➡️ Фаза ${counter.phaseIndex + 1}: ${nextPhase.milestone}`)
+counter.count = 1
+saveCounter()
 runIssue(nextPhase)

@@ -15,7 +15,7 @@ if (config.active !== true || branch !== phase.branch) {
   process.exit(1)
 }
 
-fs.writeFileSync('.claude/ralph.iterations.json', JSON.stringify({ count: 0, phaseIndex: 0 }))
+fs.writeFileSync('.claude/ralph.iterations.json', JSON.stringify({ count: 1, phaseIndex: 0 }))
 
 console.log(`🚀 Запускаем Ralph для milestone: ${phase.milestone}`)
 const prompt = config.prompt.replace('{milestone}', phase.milestone).replace('{branch}', phase.branch)
