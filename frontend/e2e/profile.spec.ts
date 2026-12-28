@@ -12,7 +12,7 @@ async function saveDisplayName(page: Page, name: string) {
 }
 
 // Written before the profile page (#55), where every test here failed. Change `describe.fixme` back to `describe`
-// when implementing the page (#56) and the header link (#57).
+// once the page (#56), the header link (#57) and the home greeting (#58) are all in place.
 test.describe.fixme('profile', () => {
   test('the header link opens the profile with a read-only login', async ({ page }) => {
     const login = await loginAsNewUser(page)
@@ -27,12 +27,16 @@ test.describe.fixme('profile', () => {
   })
 
   test('a saved display name is shown without a reload and after signing in again', async ({ page }) => {
+    // Through the form: loginAsNewUser would put its token back on every page load, also after logging out.
     const login = await registerThroughUi(page)
     await profileLink(page, login).click()
 
+    // A reload would drop this marker.
+    await page.evaluate(() => document.body.setAttribute('data-same-document', ''))
     await saveDisplayName(page, 'Ada Lovelace')
 
     await expect(profileLink(page, 'Ada Lovelace')).toBeVisible()
+    await expect(page.locator('body[data-same-document]')).toBeAttached()
     await page.getByRole('link', { name: 'Home' }).click()
     await expect(page.getByRole('heading', { name: 'Ada Lovelace' })).toBeVisible()
 
@@ -59,7 +63,9 @@ test.describe.fixme('profile', () => {
 
     await saveDisplayName(page, 'a'.repeat(51))
 
-    await expect(page.getByText('Display name must be at most 50 characters')).toBeVisible()
+    await expect(page.getByLabel(/^Display name/)).toHaveAccessibleDescription(
+      /Display name must be at most 50 characters/,
+    )
     await expect(profileLink(page, login)).toBeVisible()
   })
 
