@@ -27,17 +27,6 @@ test.describe('profile page', () => {
     await expect(page.getByLabel(/^Display name/)).toHaveValue('Ada Lovelace')
   })
 
-  test('rejects a display name over 50 characters under the field', async ({ page }) => {
-    await loginAsNewUser(page)
-    await page.goto('/profile')
-
-    await saveDisplayName(page, 'a'.repeat(51))
-
-    await expect(page.getByLabel(/^Display name/)).toHaveAccessibleDescription(
-      /Display name must be at most 50 characters/,
-    )
-  })
-
   test('keeps the display name read-only while it is being saved', async ({ page }) => {
     await loginAsNewUser(page)
     const { promise: held, resolve: release } = Promise.withResolvers<void>()
@@ -113,7 +102,7 @@ test.describe('profile header link', () => {
     await expect(page.getByLabel(/^Display name/)).toHaveValue('')
   })
 
-  test('a display name over 50 characters is rejected under the field', async ({ page }) => {
+  test('a display name over 50 characters is rejected under the field and not shown', async ({ page }) => {
     const login = await loginAsNewUser(page)
     await page.goto('/profile')
 

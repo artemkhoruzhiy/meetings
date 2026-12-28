@@ -1,6 +1,6 @@
 import { NavLink, Outlet } from 'react-router'
 import { Avatar, Button } from '@heroui/react'
-import { useCurrentUser, useLogout } from '@/api/auth'
+import { useCurrentUser, useLogout, userName } from '@/api/auth'
 
 const navLink = ({ isActive }: { isActive: boolean }) =>
   `inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus ${
@@ -47,7 +47,7 @@ export function Layout() {
             Schedule
           </NavLink>
           <div className="ml-auto flex min-w-0 items-center gap-1">
-            {user && <ProfileLink name={user.displayName ?? user.login} />}
+            {user && <ProfileLink name={userName(user)} />}
             <Button variant="tertiary" onPress={logout} className="min-h-11 shrink-0">
               Log out
             </Button>

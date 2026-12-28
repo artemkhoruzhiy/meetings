@@ -21,6 +21,9 @@ export interface TokenResponse {
   expiresAt: string
 }
 
+/** What to call the user in the UI: the display name, or the login without one. */
+export const userName = (user: User) => user.displayName ?? user.login
+
 export const authKeys = {
   me: ['auth', 'me'] as const,
 }
