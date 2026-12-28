@@ -2,6 +2,7 @@ package org.example.meetings.profile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.example.meetings.AuthTestSupport.bearer;
+import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -123,7 +124,7 @@ class ProfileControllerTest {
 
     @Test
     void meReturnsANullAvatarIdWithoutAnAvatar() throws Exception {
-        me().andExpect(jsonPath("$", org.hamcrest.Matchers.hasKey("avatarId")))
+        me().andExpect(jsonPath("$", hasKey("avatarId")))
                 .andExpect(jsonPath("$.avatarId").value(nullValue()));
     }
 
