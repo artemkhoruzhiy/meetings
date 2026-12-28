@@ -27,6 +27,10 @@ public class User {
     @Column(name = "display_name", length = 50)
     private String displayName;
 
+    /** Id of the stored avatar image, new for every image. Null when there is none. */
+    @Column(name = "avatar_id")
+    private UUID avatarId;
+
     protected User() {}
 
     /** Takes an already-encoded password; the raw password never reaches the entity. */
@@ -70,5 +74,14 @@ public class User {
             throw new IllegalArgumentException("Display name must be at most 50 characters");
         }
         this.displayName = name.isEmpty() ? null : name;
+    }
+
+    public UUID getAvatarId() {
+        return avatarId;
+    }
+
+    /** Points the user at a newly stored image; null removes the avatar. */
+    public void changeAvatar(UUID avatarId) {
+        this.avatarId = avatarId;
     }
 }

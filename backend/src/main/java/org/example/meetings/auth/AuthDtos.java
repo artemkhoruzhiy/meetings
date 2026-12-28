@@ -36,11 +36,14 @@ public final class AuthDtos {
         }
     }
 
-    /** {@code displayName} is null until the user sets one. */
-    public record UserResponse(UUID id, String login, String displayName, Instant createdAt) {
+    /**
+     * {@code displayName} is null until the user sets one. {@code avatarId} changes whenever the avatar changes, so
+     * clients can tell that their copy of the image is stale, and is null without an avatar.
+     */
+    public record UserResponse(UUID id, String login, String displayName, UUID avatarId, Instant createdAt) {
 
         public static UserResponse from(User u) {
-            return new UserResponse(u.getId(), u.getLogin(), u.getDisplayName(), u.getCreatedAt());
+            return new UserResponse(u.getId(), u.getLogin(), u.getDisplayName(), u.getAvatarId(), u.getCreatedAt());
         }
     }
 
