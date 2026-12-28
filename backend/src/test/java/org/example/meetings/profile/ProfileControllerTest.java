@@ -2,6 +2,7 @@ package org.example.meetings.profile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.example.meetings.AuthTestSupport.bearer;
+import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -87,6 +88,17 @@ class ProfileControllerTest {
     }
 
     @Test
+    void meReturnsTheSavedNameAndNullOnceCleared() throws Exception {
+        me().andExpect(jsonPath("$.displayName").value(nullValue()));
+
+        save("Ada").andExpect(jsonPath("$.displayName").value("Ada"));
+        me().andExpect(jsonPath("$.displayName").value("Ada"));
+
+        save("   ").andExpect(jsonPath("$.displayName").value(nullValue()));
+        me().andExpect(jsonPath("$.displayName").value(nullValue()));
+    }
+
+    @Test
     void requiresAToken() throws Exception {
         mvc.perform(put("/api/profile").contentType(MediaType.APPLICATION_JSON).content("{\"displayName\":\"Ada\"}"))
                 .andExpect(status().isUnauthorized());
@@ -97,6 +109,10 @@ class ProfileControllerTest {
                 .with(bearer(token))
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"displayName\":\"%s\"}".formatted(displayName)));
+    }
+
+    private ResultActions me() throws Exception {
+        return mvc.perform(get("/api/auth/me").with(bearer(token)));
     }
 
     private String storedName() {
