@@ -1,0 +1,32 @@
+package org.example.meetings.auth;
+
+import static org.assertj.core.api.Assertions.assertThat;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+
+@SpringBootTest
+@ActiveProfiles("test")
+class UserSchemaTest {
+
+    @Autowired
+    private JdbcTemplate jdbc;
+
+    @Test
+    void usersHaveANullableDisplayNameOfUpTo50Characters() {
+        var columns = jdbc.queryForList("""
+                        select is_nullable, character_maximum_length
+                        from information_schema.columns
+                        where lower(table_name) = 'users' and lower(column_name) = 'display_name'
+                        """);
+
+        assertThat(columns).singleElement().satisfies(column -> {
+            assertThat(column.get("is_nullable")).isEqualTo("YES");
+            assertThat(((Number) column.get("character_maximum_length")).intValue())
+                    .isEqualTo(50);
+        });
+    }
+}
