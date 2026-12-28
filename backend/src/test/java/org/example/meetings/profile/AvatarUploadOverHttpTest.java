@@ -22,8 +22,8 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
 /**
- * An avatar sent to a real Tomcat: the part is a temp file there, which is read for its header and then moved, neither
- * of which MockMvc's in-memory parts show.
+ * An avatar sent to a real Tomcat: the part is a temp file there, read through real multipart parsing, which
+ * MockMvc's in-memory parts skip.
  */
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 @ActiveProfiles("test")
@@ -42,7 +42,7 @@ class AvatarUploadOverHttpTest {
     StorageProperties storage;
 
     @Test
-    void storesTheUploadedBytes() throws Exception {
+    void storesTheUploadedImageAsAPng() throws Exception {
         var content = Base64.getDecoder().decode("UklGRhoAAABXRUJQVlA4TA0AAAAvAAAAEAcQERGIiP4HAA==");
         var body = new ByteArrayOutputStream();
         body.write(("--" + BOUNDARY + "\r\n"
@@ -65,6 +65,6 @@ class AvatarUploadOverHttpTest {
         assertThat(response.statusCode()).isEqualTo(200);
         String avatarId = JsonPath.read(response.body(), "$.avatarId");
         assertThat(Files.readAllBytes(storage.directory().resolve("avatars").resolve(avatarId)))
-                .isEqualTo(content);
+                .startsWith(0x89, 'P', 'N', 'G');
     }
 }

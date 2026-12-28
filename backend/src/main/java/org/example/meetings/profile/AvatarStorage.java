@@ -9,7 +9,6 @@ import org.example.meetings.file.StorageProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Component;
-import org.springframework.web.multipart.MultipartFile;
 
 /**
  * Avatar images on the local disk, laid out as {@code {directory}/avatars/{avatarId}}, apart from the meeting folders.
@@ -26,18 +25,14 @@ class AvatarStorage {
         this.root = properties.directory().resolve("avatars");
     }
 
-    /** Moves the uploaded part to its place. Whatever was written is deleted if that fails. */
-    void store(UUID avatarId, MultipartFile upload) {
-        var target = pathOf(avatarId);
+    /** Writes a new image. Whatever was written is deleted if that fails. */
+    void store(UUID avatarId, byte[] image) {
         try {
             Files.createDirectories(root);
-            upload.transferTo(target.toFile());
+            Files.write(pathOf(avatarId), image);
         } catch (IOException e) {
             delete(avatarId);
             throw new UncheckedIOException("Could not store avatar " + avatarId, e);
-        } catch (RuntimeException e) {
-            delete(avatarId);
-            throw e;
         }
     }
 

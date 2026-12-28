@@ -28,9 +28,9 @@ public class AvatarService {
      * the transaction starts, so no database connection is held meanwhile, and removed again if the update fails.
      */
     public UserResponse replace(UUID userId, MultipartFile upload) {
-        images.check(upload);
+        var image = images.reencode(upload);
         var avatarId = UUID.randomUUID();
-        storage.store(avatarId, upload);
+        storage.store(avatarId, image);
         try {
             return transaction.execute(status -> {
                 var user = users.findById(userId)

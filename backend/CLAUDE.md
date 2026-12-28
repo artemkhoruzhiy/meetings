@@ -82,8 +82,10 @@ When adding a feature, copy the `meeting/` layout instead of creating layer-wide
 
 ## Avatars
 
-- `PUT /api/profile/avatar` takes a multipart `file` part and answers with `UserResponse`. `AvatarImages` judges it by content alone: at most 5 MB (413), JPEG, PNG or WebP (415), and at most 64 megapixels (413). Only the image header is read, so check these before anything decodes pixels.
-- ImageIO reads JPEG and PNG itself; WebP comes from the TwelveMonkeys `imageio-webp` plugin.
+- `PUT /api/profile/avatar` takes a multipart `file` part and answers with `UserResponse`. `AvatarImages` judges it by content alone: at most 5 MB (413), JPEG, PNG or WebP (415), and at most 64 megapixels (413). The dimensions come from the headers and are checked before anything decodes pixels. For WebP that means every frame as well as the canvas (`checkWebpFrames`), because the decoder allocates for the frame.
+- The upload itself is never stored. `AvatarImages.reencode` decodes it (content that can't be decoded is 415), scales it to fit 512×512 without enlarging, applies the EXIF orientation and writes a new PNG, so no metadata survives. The stored file is always a PNG.
+- ImageIO reads JPEG and PNG itself; WebP comes from the TwelveMonkeys `imageio-webp` plugin. The orientation is read with `metadata-extractor`. An upload is at most 5 MB, so reading it into memory is fine here, unlike meeting files.
+- Test images with EXIF data and WebPs of any size are built by hand in `AvatarSamples` (ImageIO writes neither).
 - `AvatarStorage` keeps images at `{directory}/avatars/{avatarId}`, apart from the meeting folders. Every upload gets a new id, stored in `users.avatar_id`. As with meeting files, the content is written before the transaction and deleted if the update fails.
 
 ## Real-time

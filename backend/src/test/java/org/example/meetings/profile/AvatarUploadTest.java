@@ -166,6 +166,7 @@ class AvatarUploadTest {
     private void assertRejected(byte[] content, int expectedStatus, String detail) throws Exception {
         upload(WEBP).andExpect(status().isOk());
         var previous = avatarId();
+        var image = Files.readAllBytes(avatarFile(previous));
         var stored = countStored();
 
         upload(content)
@@ -173,7 +174,7 @@ class AvatarUploadTest {
                 .andExpect(jsonPath("$.detail").value(detail));
 
         assertThat(avatarId()).isEqualTo(previous);
-        assertThat(avatarFile(previous)).hasBinaryContent(WEBP);
+        assertThat(avatarFile(previous)).hasBinaryContent(image);
         assertThat(countStored()).isEqualTo(stored);
     }
 
