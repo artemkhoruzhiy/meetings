@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { Alert, Card, Skeleton } from '@heroui/react'
 import { buttonVariants } from '@heroui/styles'
-import { useCurrentUser } from '@/api/auth'
+import { useCurrentUser, userName } from '@/api/auth'
 import { LOCALE } from '@/app/locale'
 import { useMeetings, type Meeting } from '@/api/meetings'
 import { daysFromToday, lastDay } from '@/features/meetings/formatMeetingTime'
@@ -38,7 +38,7 @@ export function HomePage() {
         <div className="min-w-0">
           <p className="text-sm text-muted">Welcome back</p>
           {user ? (
-            <h1 className="text-2xl font-semibold break-words">{user.login}</h1>
+            <h1 className="text-2xl font-semibold break-words">{userName(user)}</h1>
           ) : (
             <Skeleton className="mt-1 h-8 w-56 max-w-full rounded-lg" />
           )}
