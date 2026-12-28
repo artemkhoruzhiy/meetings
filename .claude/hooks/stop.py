@@ -51,6 +51,11 @@ claude_dir = Path(__file__).resolve().parent.parent
 config_path = claude_dir / "ralph.config.json"
 counter_path = claude_dir / "ralph.iterations.json"
 config = json.loads(config_path.read_text(encoding="utf-8"))
+
+# The on/off switch: anything but a JSON true (including a missing key) turns the loop off.
+if config.get("active") is not True:
+    sys.exit(0)
+
 milestone = config["milestone"]
 
 # Run the loop only on the configured branch, so ordinary sessions are left alone.
