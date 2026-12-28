@@ -38,6 +38,23 @@ test.describe('profile page', () => {
     )
   })
 
+  test('keeps the display name read-only while it is being saved', async ({ page }) => {
+    await loginAsNewUser(page)
+    const { promise: held, resolve: release } = Promise.withResolvers<void>()
+    await page.route('**/api/profile', async (route) => {
+      await held
+      await route.continue()
+    })
+    await page.goto('/profile')
+
+    await saveDisplayName(page, 'Ada Lovelace')
+
+    await expect(page.getByLabel(/^Display name/)).not.toBeEditable()
+    release()
+    await expect(page.getByText('Display name saved.')).toBeVisible()
+    await expect(page.getByLabel(/^Display name/)).toBeEditable()
+  })
+
   test('sends a visitor without a token to the login page', async ({ page }) => {
     await page.goto('/profile')
     await expect(page).toHaveURL(/\/login$/)
@@ -110,10 +127,5 @@ test.describe.fixme('profile', () => {
     await profileLink(page, login).click()
 
     await expect(page).toHaveURL(/\/profile$/)
-  })
-
-  test('a visitor without a token is sent to the login page', async ({ page }) => {
-    await page.goto('/profile')
-    await expect(page).toHaveURL(/\/login$/)
   })
 })

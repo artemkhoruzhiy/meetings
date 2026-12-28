@@ -68,6 +68,8 @@ function ProfileForm({ user }: { user: User }) {
       <TextField
         fullWidth
         name="displayName"
+        // Editing resets the mutation, which would drop a save in flight along with its result.
+        isReadOnly={update.isPending}
         value={displayName}
         onChange={(value) => {
           setDisplayName(value)
