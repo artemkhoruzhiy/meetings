@@ -11,8 +11,41 @@ async function saveDisplayName(page: Page, name: string) {
   await page.getByRole('button', { name: 'Save' }).click()
 }
 
+test.describe('profile page', () => {
+  test('shows a read-only login and keeps a saved display name', async ({ page }) => {
+    const login = await loginAsNewUser(page)
+    await page.goto('/profile')
+    await expect(page.getByRole('heading', { name: 'Profile' })).toBeVisible()
+    await expect(page.getByLabel(/^Login/)).toHaveValue(login)
+    await expect(page.getByLabel(/^Login/)).not.toBeEditable()
+
+    await saveDisplayName(page, '  Ada Lovelace  ')
+
+    await expect(page.getByText('Display name saved.')).toBeVisible()
+    await expect(page.getByLabel(/^Display name/)).toHaveValue('Ada Lovelace')
+    await page.reload()
+    await expect(page.getByLabel(/^Display name/)).toHaveValue('Ada Lovelace')
+  })
+
+  test('rejects a display name over 50 characters under the field', async ({ page }) => {
+    await loginAsNewUser(page)
+    await page.goto('/profile')
+
+    await saveDisplayName(page, 'a'.repeat(51))
+
+    await expect(page.getByLabel(/^Display name/)).toHaveAccessibleDescription(
+      /Display name must be at most 50 characters/,
+    )
+  })
+
+  test('sends a visitor without a token to the login page', async ({ page }) => {
+    await page.goto('/profile')
+    await expect(page).toHaveURL(/\/login$/)
+  })
+})
+
 // Written before the profile page (#55), where every test here failed. Change `describe.fixme` back to `describe`
-// once the page (#56), the header link (#57) and the home greeting (#58) are all in place.
+// once the header link (#57) and the home greeting (#58) are in place.
 test.describe.fixme('profile', () => {
   test('the header link opens the profile with a read-only login', async ({ page }) => {
     const login = await loginAsNewUser(page)

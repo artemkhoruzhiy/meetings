@@ -21,7 +21,7 @@ export interface TokenResponse {
   expiresAt: string
 }
 
-const authKeys = {
+export const authKeys = {
   me: ['auth', 'me'] as const,
 }
 
