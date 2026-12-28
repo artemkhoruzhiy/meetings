@@ -99,6 +99,29 @@ class ProfileControllerTest {
     }
 
     @Test
+    void meReturnsTheSavedNameAfterANewLogin() throws Exception {
+        save("Ada").andExpect(status().isOk());
+        String login = JsonPath.read(me().andReturn().getResponse().getContentAsString(), "$.login");
+
+        token = AuthTestSupport.logIn(mvc, login);
+
+        me().andExpect(jsonPath("$.displayName").value("Ada"));
+    }
+
+    @Test
+    void leavesAnotherUsersNameUnaffected() throws Exception {
+        save("Ada").andExpect(status().isOk());
+        var firstToken = token;
+        token = AuthTestSupport.obtainToken(mvc);
+
+        save("Grace").andExpect(status().isOk());
+        save("   ").andExpect(status().isOk());
+
+        token = firstToken;
+        me().andExpect(jsonPath("$.displayName").value("Ada"));
+    }
+
+    @Test
     void requiresAToken() throws Exception {
         mvc.perform(put("/api/profile").contentType(MediaType.APPLICATION_JSON).content("{\"displayName\":\"Ada\"}"))
                 .andExpect(status().isUnauthorized());
