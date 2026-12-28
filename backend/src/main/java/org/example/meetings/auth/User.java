@@ -23,6 +23,10 @@ public class User {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
+    /** Null when none is set. */
+    @Column(name = "display_name", length = 50)
+    private String displayName;
+
     protected User() {}
 
     /** Takes an already-encoded password; the raw password never reaches the entity. */
@@ -53,5 +57,18 @@ public class User {
 
     public Instant getCreatedAt() {
         return createdAt;
+    }
+
+    public String getDisplayName() {
+        return displayName;
+    }
+
+    /** Strips surrounding whitespace; a null or blank name removes the current one. */
+    public void changeDisplayName(String displayName) {
+        var name = displayName == null ? "" : displayName.strip();
+        if (name.length() > 50) {
+            throw new IllegalArgumentException("Display name must be at most 50 characters");
+        }
+        this.displayName = name.isEmpty() ? null : name;
     }
 }

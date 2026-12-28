@@ -36,10 +36,11 @@ public final class AuthDtos {
         }
     }
 
-    public record UserResponse(UUID id, String login, Instant createdAt) {
+    /** {@code displayName} is null until the user sets one. */
+    public record UserResponse(UUID id, String login, String displayName, Instant createdAt) {
 
-        static UserResponse from(User u) {
-            return new UserResponse(u.getId(), u.getLogin(), u.getCreatedAt());
+        public static UserResponse from(User u) {
+            return new UserResponse(u.getId(), u.getLogin(), u.getDisplayName(), u.getCreatedAt());
         }
     }
 

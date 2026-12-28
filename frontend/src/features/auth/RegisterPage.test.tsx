@@ -8,7 +8,7 @@ import { RegisterPage } from './RegisterPage'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const token = () => ({ token: 'a.b.c', tokenType: 'Bearer', expiresAt: new Date(Date.now() + 3600_000).toISOString() })
-const user = { id: '1', login: 'bob', createdAt: '2030-01-01T00:00:00Z' }
+const user = { id: '1', login: 'bob', displayName: null, createdAt: '2030-01-01T00:00:00Z' }
 
 function renderRegister() {
   const router = createMemoryRouter(

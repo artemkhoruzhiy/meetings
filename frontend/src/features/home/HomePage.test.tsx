@@ -29,7 +29,9 @@ function stubApi(meetings: Meeting[] | Response) {
     'fetch',
     vi.fn((url: string) => {
       if (url.endsWith('/auth/me')) {
-        return Promise.resolve(json({ id: 'u1', login: 'alice@example.com', createdAt: '2026-01-01T00:00:00Z' }))
+        return Promise.resolve(
+          json({ id: 'u1', login: 'alice@example.com', displayName: null, createdAt: '2026-01-01T00:00:00Z' }),
+        )
       }
       return Promise.resolve(Array.isArray(meetings) ? json(meetings) : meetings)
     }),

@@ -11,6 +11,7 @@ export interface Credentials {
 export interface User {
   id: string
   login: string
+  displayName: string | null
   createdAt: string
 }
 

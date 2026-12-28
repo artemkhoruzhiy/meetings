@@ -35,6 +35,11 @@ public final class AuthTestSupport {
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(credentials(login, PASSWORD)))
                 .andExpect(status().isCreated());
+        return logIn(mvc, login);
+    }
+
+    /** Logs in a user registered with {@link #PASSWORD} and returns a new JWT. */
+    public static String logIn(MockMvc mvc, String login) throws Exception {
         var body = mvc.perform(post("/api/auth/login")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(credentials(login, PASSWORD)))
