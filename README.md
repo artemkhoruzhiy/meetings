@@ -28,4 +28,4 @@ cd frontend && npm install && npm run dev   # UI on :5173, proxies /api and /ws 
 
 End-to-end tests (Playwright) run the real stack in a browser: start Postgres (`docker compose up -d postgres`), then `cd frontend && npx playwright install chromium && npm run test:e2e`. They reuse a backend and a dev server that are already running and start them otherwise.
 
-Backend config is overridable via env vars: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `CORS_ALLOWED_ORIGINS`, `JWT_SECRET` (HS256 key, at least 32 bytes; the default is for local dev only), `JWT_TTL` (default `1h`), `STORAGE_DIR` (where uploaded meeting files are stored; default `~/.meetings/files`, created at startup).
+Backend config is overridable via env vars: `DB_URL`, `DB_USER`, `DB_PASSWORD`, `CORS_ALLOWED_ORIGINS`, `JWT_SECRET` (HS256 key, at least 32 bytes; the default is for local dev only), `JWT_TTL` (default `1h`), `STORAGE_DIR` (where uploaded meeting files and avatars are stored; default `~/.meetings/files`, created at startup).

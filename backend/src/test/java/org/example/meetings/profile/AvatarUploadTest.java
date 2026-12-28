@@ -16,6 +16,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.HexFormat;
 import java.util.UUID;
 import javax.imageio.ImageIO;
 import org.example.meetings.AuthTestSupport;
@@ -117,6 +118,23 @@ class AvatarUploadTest {
     @Test
     void rejectsAnImageCutOffBeforeItsDimensions() throws Exception {
         assertRejected(Arrays.copyOf(image("png"), 12), 415, "Choose a JPEG, PNG or WebP image");
+    }
+
+    /** A reader may fail on a broken header with any exception, not only an IOException. */
+    @ParameterizedTest
+    @ValueSource(
+            strings = {
+                // WebP: a chunk of no known kind, a VP8L chunk with a wrong signature, a VP8X chunk that is too short
+                "524946461a000000574542505a5a5a5a0d000000ffffffffffffffffffffffffff00",
+                "524946461a000000574542505650384c0d00000000000000000000000000000000",
+                "524946460e00000057454250565038580200000000ff",
+                // JPEG: a frame segment with an impossible length
+                "ffd8ffc00002ffd9",
+                // PNG: a first chunk that is not IHDR
+                "89504e470d0a1a0a0000000d5a5a5a5a0000000100000001080200000000000000"
+            })
+    void rejectsAMalformedHeader(String hex) throws Exception {
+        assertRejected(HexFormat.of().parseHex(hex), 415, "Choose a JPEG, PNG or WebP image");
     }
 
     @Test
