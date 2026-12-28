@@ -29,7 +29,7 @@ Code is in `org.example.meetings`, organised by feature:
 - `<feature>/` (e.g. `meeting/`) holds the entity, `*Repository`, `*Service`, `*Controller` and a `*Dtos` final class containing nested request/response `record`s.
 - `file/` holds meeting files: the `MeetingFile` metadata entity, `SupportedFileType` (the accepted types and their kind), `FileStorage` (content on disk), `StorageProperties` (`app.storage.*`), and the background check: `FileProcessor`, `FileInspector` and `MediaDurations`. It depends on `meeting/` only through `MeetingService.requireOwned`. In the other direction, `MeetingRepository.countFilesByMeetingIds` counts files for `fileCount` with a JPQL query that names the `MeetingFile` entity, so `meeting/` doesn't import `file/`.
 - `auth/` holds the `User` entity, registration, login and `/me` (`AuthService` issues JWTs), and `JwtProperties` (`app.jwt.*`).
-- `profile/` holds the signed-in user's own settings (`PUT /api/profile`, which sets or clears the display name). It has no entity of its own: it changes `auth/`'s `User` through `UserRepository` and answers with `auth/`'s `UserResponse`. Its endpoints take no user id.
+- `profile/` holds the signed-in user's own settings (`PUT /api/profile`, which sets or clears the display name, and `PUT /api/profile/avatar`; see Avatars below). It has no entity of its own: it changes `auth/`'s `User` through `UserRepository` and answers with `auth/`'s `UserResponse`. Its endpoints take no user id.
 - `config/` holds framework config: `WebConfig` (CORS for `/api/**`), `WebSocketConfig` (STOMP), `SecurityConfig` (filter chain, BCrypt `PasswordEncoder`, HS256 `JwtEncoder`/`JwtDecoder`), `StorageConfig` (creates the storage directory, multipart settings) and `ProblemDetailAuthenticationEntryPoint`.
 - `common/` holds shared exceptions and `GlobalExceptionHandler`.
 
@@ -52,7 +52,7 @@ When adding a feature, copy the `meeting/` layout instead of creating layer-wide
 - **Transactions.** Services are `@Transactional(readOnly = true)` at class level. Write methods are annotated `@Transactional`.
 - **Entities.** Each entity has a protected no-arg constructor for JPA and a public constructor that enforces invariants (e.g. the end must be after the start). IDs are app-generated `UUID`s and timestamps are `Instant`. There are no public setters; add intention-revealing methods instead.
 - **Validation.** Shape checks use Bean Validation annotations on the request records, with `@Valid` in the controller. Give each annotation a user-facing `message` (e.g. `@NotBlank(message = "Enter a login")`): `GlobalExceptionHandler` returns a 400 whose `errors` property maps each invalid field to its first message, and the frontend shows it under that field. Business rules are enforced in entities and services and throw `IllegalArgumentException`, which the handler turns into a 400.
-- **Errors.** Throw `NotFoundException` (404), `ConflictException` (409), `UnauthorizedException` (401), `UnsupportedFileTypeException` (415) or `IllegalArgumentException` (400). For new error types, add a handler in `GlobalExceptionHandler` that returns a `ProblemDetail`. Don't build error bodies in controllers.
+- **Errors.** Throw `NotFoundException` (404), `ConflictException` (409), `UnauthorizedException` (401), `UnsupportedFileTypeException` (415), `ContentTooLargeException` (413, for an endpoint's own limit) or `IllegalArgumentException` (400). For new error types, add a handler in `GlobalExceptionHandler` that returns a `ProblemDetail`. Don't build error bodies in controllers.
 - **Dependency injection.** Use constructor injection only, with no `@Autowired` on fields (tests excepted).
 - **POST** endpoints return `201` with a `Location` header (see `MeetingController.create`). The exception is `/api/auth/register`, which has no user resource to point to.
 
@@ -79,6 +79,12 @@ When adding a feature, copy the `meeting/` layout instead of creating layer-wide
   - Tests build real sample files in `SampleFiles` (no encoder in the build) and wait with Awaitility.
 - Downloads are always `application/octet-stream`, never the client's declared type, and carry the original name in `Content-Disposition` (`filename*` UTF-8).
 - Tests use `${java.io.tmpdir}/meetings-test-files` (set in `application-test.yml`). MockMvc keeps multipart bodies in memory and skips Tomcat's multipart parsing, so `MeetingFileUploadOverHttpTest` runs on a real port for the size limit and file-name decoding. Check streaming and memory use against the real server with curl.
+
+## Avatars
+
+- `PUT /api/profile/avatar` takes a multipart `file` part and answers with `UserResponse`. `AvatarImages` judges it by content alone: at most 5 MB (413), JPEG, PNG or WebP (415), and at most 64 megapixels (413). Only the image header is read, so check these before anything decodes pixels.
+- ImageIO reads JPEG and PNG itself; WebP comes from the TwelveMonkeys `imageio-webp` plugin.
+- `AvatarStorage` keeps images at `{directory}/avatars/{avatarId}`, apart from the meeting folders. Every upload gets a new id, stored in `users.avatar_id`. As with meeting files, the content is written before the transaction and deleted if the update fails.
 
 ## Real-time
 

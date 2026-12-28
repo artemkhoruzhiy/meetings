@@ -67,6 +67,11 @@ public class GlobalExceptionHandler {
                 "The file is too large. The limit is " + readable(multipart.getMaxFileSize()));
     }
 
+    @ExceptionHandler(ContentTooLargeException.class)
+    ProblemDetail handleContentTooLarge(ContentTooLargeException ex) {
+        return ProblemDetail.forStatusAndDetail(HttpStatus.CONTENT_TOO_LARGE, ex.getMessage());
+    }
+
     @ExceptionHandler(UnsupportedFileTypeException.class)
     ProblemDetail handleUnsupportedFileType(UnsupportedFileTypeException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.UNSUPPORTED_MEDIA_TYPE, ex.getMessage());
