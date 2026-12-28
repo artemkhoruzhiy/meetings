@@ -61,9 +61,7 @@ test.describe('profile page', () => {
   })
 })
 
-// Written before the profile page (#55), where every test here failed. Change `describe.fixme` back to `describe`
-// once the header link (#57) and the home greeting (#58) are in place.
-test.describe.fixme('profile', () => {
+test.describe('profile header link', () => {
   test('the header link opens the profile with a read-only login', async ({ page }) => {
     const login = await loginAsNewUser(page)
     await page.goto('/')
@@ -87,12 +85,21 @@ test.describe.fixme('profile', () => {
 
     await expect(profileLink(page, 'Ada Lovelace')).toBeVisible()
     await expect(page.locator('body[data-same-document]')).toBeAttached()
-    await page.getByRole('link', { name: 'Home' }).click()
-    await expect(page.getByRole('heading', { name: 'Ada Lovelace' })).toBeVisible()
-
     await page.getByRole('button', { name: 'Log out' }).click()
     await submitLoginForm(page, login)
     await expect(profileLink(page, 'Ada Lovelace')).toBeVisible()
+  })
+
+  // Change back to `test` once the home greeting shows the display name (#58).
+  test.fixme('the home page greets the user by the display name', async ({ page }) => {
+    await loginAsNewUser(page)
+    await page.goto('/profile')
+    await saveDisplayName(page, 'Ada Lovelace')
+    await expect(profileLink(page, 'Ada Lovelace')).toBeVisible()
+
+    await page.getByRole('link', { name: 'Home' }).click()
+
+    await expect(page.getByRole('heading', { name: 'Ada Lovelace' })).toBeVisible()
   })
 
   test('clearing the display name brings back the login', async ({ page }) => {
@@ -127,5 +134,19 @@ test.describe.fixme('profile', () => {
     await profileLink(page, login).click()
 
     await expect(page).toHaveURL(/\/profile$/)
+  })
+
+  test('a long display name does not widen the page', async ({ page }) => {
+    await loginAsNewUser(page)
+    const name = 'W'.repeat(50)
+    await page.goto('/profile')
+    await saveDisplayName(page, name)
+
+    for (const width of [375, 640, 1280]) {
+      await page.setViewportSize({ width, height: 800 })
+      await expect(profileLink(page, name)).toBeInViewport({ ratio: 1 })
+      await expect(page.getByRole('button', { name: 'Log out' })).toBeInViewport({ ratio: 1 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width)
+    }
   })
 })
