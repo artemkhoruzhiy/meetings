@@ -94,6 +94,9 @@ class AvatarReadAndDeleteTest {
         assertThat(metadata(photo).getFirstDirectoryOfType(GpsDirectory.class).getGeoLocation())
                 .isNotNull();
 
+        assertThat(metadata(photo).getDirectoriesOfType(ExifDirectoryBase.class))
+                .isNotEmpty();
+
         upload(token, photo);
         var avatar = mvc.perform(get("/api/profile/avatar").with(bearer(token)))
                 .andExpect(status().isOk())
