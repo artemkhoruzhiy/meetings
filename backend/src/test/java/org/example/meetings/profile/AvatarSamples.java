@@ -132,17 +132,18 @@ final class AvatarSamples {
         return bits.toByteArray();
     }
 
-    /** A little-endian TIFF block: IFD0 with the camera make (the secret) and the orientation. */
+    /** A little-endian TIFF block: IFD0 with the camera make (the secret), the orientation and a GPS position. */
     static byte[] tiff(int orientation) {
         var make = (SECRET + "\0").getBytes(StandardCharsets.US_ASCII);
-        var makeOffset = 8 + 2 + 2 * 12 + 4;
-        return ByteBuffer.allocate(makeOffset + make.length)
+        var makeOffset = 8 + 2 + 3 * 12 + 4;
+        var gpsSize = 2 + 4 * 12 + 4 + 6 * 8;
+        return ByteBuffer.allocate(makeOffset + make.length + gpsSize)
                 .order(ByteOrder.LITTLE_ENDIAN)
                 .put((byte) 'I')
                 .put((byte) 'I')
                 .putShort((short) 42)
                 .putInt(8)
-                .putShort((short) 2)
+                .putShort((short) 3)
                 .putShort((short) 0x010F) // Make, ASCII
                 .putShort((short) 2)
                 .putInt(make.length)
@@ -151,9 +152,35 @@ final class AvatarSamples {
                 .putShort((short) 3)
                 .putInt(1)
                 .putInt(orientation)
+                .putShort((short) 0x8825) // pointer to the GPS IFD, LONG
+                .putShort((short) 4)
+                .putInt(1)
+                .putInt(makeOffset + make.length)
                 .putInt(0)
                 .put(make)
+                .put(gps(makeOffset + make.length))
                 .array();
+    }
+
+    /** The GPS IFD of a position at the given offset in the TIFF block. */
+    private static byte[] gps(int offset) {
+        var latitudeOffset = offset + 2 + 4 * 12 + 4;
+        var longitudeOffset = latitudeOffset + 3 * 8;
+        var gps = ByteBuffer.allocate(longitudeOffset + 3 * 8 - offset).order(ByteOrder.LITTLE_ENDIAN);
+        gps.putShort((short) 4);
+        putEntry(gps, 1, 2, 2, 'N'); // latitude reference; up to four bytes are stored in place of an offset
+        putEntry(gps, 2, 5, 3, latitudeOffset); // degrees, minutes and seconds as RATIONALs
+        putEntry(gps, 3, 2, 2, 'E'); // longitude reference
+        putEntry(gps, 4, 5, 3, longitudeOffset);
+        gps.putInt(0);
+        for (int part : new int[] {53, 54, 0, 27, 34, 0}) {
+            gps.putInt(part).putInt(1);
+        }
+        return gps.array();
+    }
+
+    private static void putEntry(ByteBuffer ifd, int tag, int type, int count, int value) {
+        ifd.putShort((short) tag).putShort((short) type).putInt(count).putInt(value);
     }
 
     static byte[] riff(byte[] chunks) {

@@ -254,13 +254,13 @@ class AvatarImagesTest {
         return new String(content, StandardCharsets.ISO_8859_1);
     }
 
-    private static void assertSize(BufferedImage image, int width, int height) {
+    static void assertSize(BufferedImage image, int width, int height) {
         assertThat(image.getWidth()).isEqualTo(width);
         assertThat(image.getHeight()).isEqualTo(height);
     }
 
     /** Samples the middle of each quadrant: top left, top right, bottom left, bottom right. */
-    private static void assertCorners(BufferedImage image, String expected) {
+    static void assertCorners(BufferedImage image, String expected) {
         var actual = new StringBuilder();
         for (int row : new int[] {1, 3}) {
             for (int column : new int[] {1, 3}) {

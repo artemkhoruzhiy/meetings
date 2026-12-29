@@ -2,6 +2,10 @@ package org.example.meetings.profile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.example.meetings.AuthTestSupport.bearer;
+import static org.example.meetings.profile.AvatarImagesTest.assertCorners;
+import static org.example.meetings.profile.AvatarImagesTest.assertSize;
+import static org.example.meetings.profile.AvatarSamples.encode;
+import static org.example.meetings.profile.AvatarSamples.quadrants;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
@@ -9,10 +13,14 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.drew.imaging.ImageMetadataReader;
+import com.drew.metadata.Metadata;
+import com.drew.metadata.exif.ExifDirectoryBase;
+import com.drew.metadata.exif.GpsDirectory;
 import com.jayway.jsonpath.JsonPath;
-import java.awt.image.BufferedImage;
-import java.io.ByteArrayOutputStream;
+import java.io.ByteArrayInputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -26,6 +34,8 @@ import org.example.meetings.auth.UserRepository;
 import org.example.meetings.file.StorageProperties;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -70,6 +80,39 @@ class AvatarReadAndDeleteTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.IMAGE_PNG))
                 .andExpect(content().bytes(Files.readAllBytes(avatarFile(avatarId()))));
+    }
+
+    /** A phone photo lies on its side and says so in its EXIF data, next to where it was taken. */
+    @ParameterizedTest
+    @ValueSource(strings = {"jpeg", "png", "webp"})
+    void returnsARotatedPhotoUprightScaledAndWithoutItsMetadata(String format) throws Exception {
+        var photo = switch (format) {
+            case "jpeg" -> AvatarSamples.jpegWithExif(quadrants(1200, 800), 6);
+            case "png" -> AvatarSamples.pngWithExif(quadrants(1200, 800), 6);
+            default -> AvatarSamples.extendedWebp(1200, 800, AvatarSamples.vp8l(1200, 800), AvatarSamples.tiff(6));
+        };
+        assertThat(metadata(photo).getFirstDirectoryOfType(GpsDirectory.class).getGeoLocation())
+                .isNotNull();
+
+        upload(token, photo);
+        var avatar = mvc.perform(get("/api/profile/avatar").with(bearer(token)))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.IMAGE_PNG))
+                .andReturn()
+                .getResponse()
+                .getContentAsByteArray();
+
+        var image = ImageIO.read(new ByteArrayInputStream(avatar));
+        assertSize(image, 341, 512);
+        assertCorners(image, "BRWG");
+        assertThat(metadata(avatar).getDirectoriesOfType(GpsDirectory.class)).isEmpty();
+        assertThat(metadata(avatar).getDirectoriesOfType(ExifDirectoryBase.class))
+                .isEmpty();
+        assertThat(new String(avatar, StandardCharsets.ISO_8859_1)).doesNotContain(AvatarSamples.SECRET);
+    }
+
+    private static Metadata metadata(byte[] content) throws Exception {
+        return ImageMetadataReader.readMetadata(new ByteArrayInputStream(content));
     }
 
     @Test
@@ -182,10 +225,12 @@ class AvatarReadAndDeleteTest {
     }
 
     private void upload(String as) throws Exception {
-        var out = new ByteArrayOutputStream();
-        ImageIO.write(new BufferedImage(8, 8, BufferedImage.TYPE_INT_RGB), "png", out);
+        upload(as, encode(quadrants(8, 8), "png"));
+    }
+
+    private void upload(String as, byte[] content) throws Exception {
         mvc.perform(multipart(HttpMethod.PUT, "/api/profile/avatar")
-                        .file(new MockMultipartFile("file", "photo.png", "image/png", out.toByteArray()))
+                        .file(new MockMultipartFile("file", "photo.jpg", "image/jpeg", content))
                         .with(bearer(as)))
                 .andExpect(status().isOk());
     }
