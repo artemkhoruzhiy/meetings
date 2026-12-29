@@ -12,6 +12,8 @@ export interface User {
   id: string
   login: string
   displayName: string | null
+  /** Changes whenever the avatar changes; null without one. */
+  avatarId: string | null
   createdAt: string
 }
 

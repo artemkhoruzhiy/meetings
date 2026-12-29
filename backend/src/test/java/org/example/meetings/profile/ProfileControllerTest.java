@@ -2,6 +2,7 @@ package org.example.meetings.profile;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.example.meetings.AuthTestSupport.bearer;
+import static org.hamcrest.Matchers.hasKey;
 import static org.hamcrest.Matchers.nullValue;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
@@ -119,6 +120,33 @@ class ProfileControllerTest {
 
         token = firstToken;
         me().andExpect(jsonPath("$.displayName").value("Ada"));
+    }
+
+    @Test
+    void meReturnsANullAvatarIdWithoutAnAvatar() throws Exception {
+        me().andExpect(jsonPath("$", hasKey("avatarId")))
+                .andExpect(jsonPath("$.avatarId").value(nullValue()));
+    }
+
+    @Test
+    void meReturnsAnAvatarIdThatChangesWithTheAvatar() throws Exception {
+        var first = UUID.randomUUID();
+        var second = UUID.randomUUID();
+
+        storeAvatar(first);
+        me().andExpect(jsonPath("$.avatarId").value(first.toString()));
+
+        storeAvatar(second);
+        me().andExpect(jsonPath("$.avatarId").value(second.toString()));
+
+        storeAvatar(null);
+        me().andExpect(jsonPath("$.avatarId").value(nullValue()));
+    }
+
+    private void storeAvatar(UUID avatarId) {
+        var user = users.findById(userId).orElseThrow();
+        user.changeAvatar(avatarId);
+        users.save(user);
     }
 
     @Test

@@ -29,4 +29,18 @@ class UserSchemaTest {
                     .isEqualTo(50);
         });
     }
+
+    @Test
+    void usersHaveANullableAvatarId() {
+        var columns = jdbc.queryForList("""
+                        select is_nullable, data_type
+                        from information_schema.columns
+                        where lower(table_name) = 'users' and lower(column_name) = 'avatar_id'
+                        """);
+
+        assertThat(columns).singleElement().satisfies(column -> {
+            assertThat(column.get("is_nullable")).isEqualTo("YES");
+            assertThat((String) column.get("data_type")).isEqualToIgnoringCase("uuid");
+        });
+    }
 }
