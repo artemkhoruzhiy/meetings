@@ -2,8 +2,11 @@ package org.example.meetings.profile;
 
 import com.drew.imaging.ImageMetadataReader;
 import com.drew.imaging.ImageProcessingException;
+import com.drew.lang.ByteArrayReader;
+import com.drew.metadata.Metadata;
 import com.drew.metadata.exif.ExifDirectoryBase;
 import com.drew.metadata.exif.ExifIFD0Directory;
+import com.drew.metadata.exif.ExifReader;
 import java.awt.RenderingHints;
 import java.awt.geom.AffineTransform;
 import java.awt.image.BufferedImage;
@@ -14,6 +17,7 @@ import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
 import java.util.Locale;
 import java.util.Set;
 import javax.imageio.ImageIO;
@@ -44,6 +48,8 @@ class AvatarImages {
 
     /** Format names as the ImageIO readers report them, lower-cased. */
     private static final Set<String> FORMATS = Set.of("jpeg", "png", "webp");
+
+    private static final byte[] PNG_SIGNATURE = {(byte) 0x89, 'P', 'N', 'G', '\r', '\n', 0x1A, '\n'};
 
     static {
         // The first scan may have run with a class loader that can't see the WebP plugin inside the application jar.
@@ -84,7 +90,8 @@ class AvatarImages {
             if (!FORMATS.contains(format)) {
                 throw unsupported();
             }
-            reader.setInput(image);
+            // Ignoring metadata: compressed PNG chunks can inflate to far more than the pixels take.
+            reader.setInput(image, true, true);
             int width = reader.getWidth(0);
             int height = reader.getHeight(0);
             checkPixels(width, height);
@@ -175,13 +182,45 @@ class AvatarImages {
     /** The EXIF orientation, 1 to 8. An image that has none, or unreadable metadata, is taken as upright. */
     private static int orientation(byte[] content) {
         try {
-            var metadata = ImageMetadataReader.readMetadata(new ByteArrayInputStream(content));
+            var metadata = isPng(content)
+                    ? pngExif(content)
+                    : ImageMetadataReader.readMetadata(new ByteArrayInputStream(content));
             var exif = metadata.getFirstDirectoryOfType(ExifIFD0Directory.class);
             var orientation = exif == null ? null : exif.getInteger(ExifDirectoryBase.TAG_ORIENTATION);
             return orientation == null ? 1 : orientation;
         } catch (ImageProcessingException | IOException | RuntimeException e) {
             return 1;
         }
+    }
+
+    private static boolean isPng(byte[] content) {
+        return content.length >= PNG_SIGNATURE.length
+                && Arrays.equals(content, 0, PNG_SIGNATURE.length, PNG_SIGNATURE, 0, PNG_SIGNATURE.length);
+    }
+
+    /**
+     * The EXIF data of a PNG, from its uncompressed {@code eXIf} chunk alone. The metadata library would also inflate
+     * every compressed text chunk, however large it turns out to be.
+     */
+    private static Metadata pngExif(byte[] content) {
+        var metadata = new Metadata();
+        var chunks = ByteBuffer.wrap(content).position(PNG_SIGNATURE.length);
+        // A chunk is its length, its type, the data and a CRC.
+        while (chunks.remaining() >= 8) {
+            int length = chunks.getInt();
+            var type = new byte[4];
+            chunks.get(type);
+            if (length < 0 || length > chunks.remaining()) {
+                break;
+            }
+            if ("eXIf".equals(new String(type, StandardCharsets.US_ASCII))) {
+                var data = Arrays.copyOfRange(content, chunks.position(), chunks.position() + length);
+                new ExifReader().extract(new ByteArrayReader(data), metadata, 0);
+                break;
+            }
+            chunks.position((int) Math.min(chunks.position() + length + 4L, chunks.limit()));
+        }
+        return metadata;
     }
 
     private static BufferedImage upright(BufferedImage source, int orientation) {

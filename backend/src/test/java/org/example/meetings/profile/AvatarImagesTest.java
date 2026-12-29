@@ -8,12 +8,17 @@ import static org.example.meetings.profile.AvatarSamples.quadrants;
 
 import java.awt.Color;
 import java.awt.image.BufferedImage;
+import java.awt.image.IndexColorModel;
 import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.lang.management.ManagementFactory;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
 import java.util.Arrays;
 import java.util.HexFormat;
+import java.util.zip.CRC32;
+import java.util.zip.DeflaterOutputStream;
 import javax.imageio.ImageIO;
 import org.example.meetings.common.ContentTooLargeException;
 import org.example.meetings.common.UnsupportedFileTypeException;
@@ -109,6 +114,18 @@ class AvatarImagesTest {
         assertThat(new Color(result.getRGB(4, 4), true).getAlpha()).isZero();
     }
 
+    /** A palette keeps its transparency apart from the pixels, in a chunk of its own. */
+    @Test
+    void keepsTheTransparencyOfAPalette() throws IOException {
+        var palette = new byte[] {0, (byte) 255};
+        var colors = new IndexColorModel(8, 2, palette, palette, palette, 0);
+        var source = new BufferedImage(8, 8, BufferedImage.TYPE_BYTE_INDEXED, colors);
+
+        var result = reencode(encode(source, "png"));
+
+        assertThat(new Color(result.getRGB(4, 4), true).getAlpha()).isZero();
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"jpeg", "png"})
     void keepsTheShadeOfAGrayscaleImage(String format) throws IOException {
@@ -129,6 +146,45 @@ class AvatarImagesTest {
         var headerOnly = Arrays.copyOf(encode(quadrants(8, 8), "png"), 33);
 
         assertThatThrownBy(() -> images.reencode(part(headerOnly))).isInstanceOf(UnsupportedFileTypeException.class);
+    }
+
+    /** Compressed metadata chunks can inflate to gigabytes from a file within the size limit. */
+    @ParameterizedTest
+    @ValueSource(strings = {"zTXt", "iCCP", "iTXt"})
+    void doesNotInflateCompressedPngMetadata(String type) throws IOException {
+        var content = pngWithBomb(type, 200);
+        var threads = (com.sun.management.ThreadMXBean) ManagementFactory.getThreadMXBean();
+        var before = threads.getCurrentThreadAllocatedBytes();
+
+        images.reencode(part(content));
+
+        assertThat(threads.getCurrentThreadAllocatedBytes() - before).isLessThan(100 * 1024 * 1024);
+    }
+
+    /** A 1x1 PNG with a chunk after IHDR whose compressed text inflates to the given number of megabytes. */
+    private static byte[] pngWithBomb(String type, int megabytes) throws IOException {
+        var data = new ByteArrayOutputStream();
+        // A keyword, then the compression method; iTXt adds a flag before it, and a language and keyword after.
+        data.writeBytes(("iTXt".equals(type) ? "k\0\1\0\0\0" : "k\0\0").getBytes(StandardCharsets.US_ASCII));
+        try (var zip = new DeflaterOutputStream(data)) {
+            var megabyte = new byte[1024 * 1024];
+            for (int i = 0; i < megabytes; i++) {
+                zip.write(megabyte);
+            }
+        }
+        var png = encode(quadrants(1, 1), "png");
+        var name = type.getBytes(StandardCharsets.US_ASCII);
+        var crc = new CRC32();
+        crc.update(name);
+        crc.update(data.toByteArray());
+        return ByteBuffer.allocate(png.length + data.size() + 12)
+                .put(png, 0, 33)
+                .putInt(data.size())
+                .put(name)
+                .put(data.toByteArray())
+                .putInt((int) crc.getValue())
+                .put(png, 33, png.length - 33)
+                .array();
     }
 
     /** The canvas size is what a reader reports, but the frame is what gets decoded. */
