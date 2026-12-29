@@ -3,7 +3,9 @@ package org.example.meetings.profile;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.util.Optional;
 import java.util.UUID;
 import org.example.meetings.file.StorageProperties;
 import org.slf4j.Logger;
@@ -33,6 +35,17 @@ class AvatarStorage {
         } catch (IOException e) {
             delete(avatarId);
             throw new UncheckedIOException("Could not store avatar " + avatarId, e);
+        }
+    }
+
+    /** The stored image, or empty if there is none. Images are small, so they are read whole. */
+    Optional<byte[]> read(UUID avatarId) {
+        try {
+            return Optional.of(Files.readAllBytes(pathOf(avatarId)));
+        } catch (NoSuchFileException e) {
+            return Optional.empty();
+        } catch (IOException e) {
+            throw new UncheckedIOException("Could not read avatar " + avatarId, e);
         }
     }
 

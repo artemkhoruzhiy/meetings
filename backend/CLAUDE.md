@@ -29,7 +29,7 @@ Code is in `org.example.meetings`, organised by feature:
 - `<feature>/` (e.g. `meeting/`) holds the entity, `*Repository`, `*Service`, `*Controller` and a `*Dtos` final class containing nested request/response `record`s.
 - `file/` holds meeting files: the `MeetingFile` metadata entity, `SupportedFileType` (the accepted types and their kind), `FileStorage` (content on disk), `StorageProperties` (`app.storage.*`), and the background check: `FileProcessor`, `FileInspector` and `MediaDurations`. It depends on `meeting/` only through `MeetingService.requireOwned`. In the other direction, `MeetingRepository.countFilesByMeetingIds` counts files for `fileCount` with a JPQL query that names the `MeetingFile` entity, so `meeting/` doesn't import `file/`.
 - `auth/` holds the `User` entity, registration, login and `/me` (`AuthService` issues JWTs), and `JwtProperties` (`app.jwt.*`).
-- `profile/` holds the signed-in user's own settings (`PUT /api/profile`, which sets or clears the display name, and `PUT /api/profile/avatar`; see Avatars below). It has no entity of its own: it changes `auth/`'s `User` through `UserRepository` and answers with `auth/`'s `UserResponse`. Its endpoints take no user id.
+- `profile/` holds the signed-in user's own settings (`PUT /api/profile`, which sets or clears the display name, and `GET`, `PUT` and `DELETE /api/profile/avatar`; see Avatars below). It has no entity of its own: it changes `auth/`'s `User` through `UserRepository` and answers with `auth/`'s `UserResponse`. Its endpoints take no user id.
 - `config/` holds framework config: `WebConfig` (CORS for `/api/**`), `WebSocketConfig` (STOMP), `SecurityConfig` (filter chain, BCrypt `PasswordEncoder`, HS256 `JwtEncoder`/`JwtDecoder`), `StorageConfig` (creates the storage directory, multipart settings) and `ProblemDetailAuthenticationEntryPoint`.
 - `common/` holds shared exceptions and `GlobalExceptionHandler`.
 
@@ -88,6 +88,8 @@ When adding a feature, copy the `meeting/` layout instead of creating layer-wide
 - ImageIO reads JPEG and PNG itself; WebP comes from the TwelveMonkeys `imageio-webp` plugin. The orientation is read with `metadata-extractor`. An upload is at most 5 MB, so reading it into memory is fine here, unlike meeting files.
 - Test images with EXIF data and WebPs of any size are built by hand in `AvatarSamples` (ImageIO writes neither).
 - `AvatarStorage` keeps images at `{directory}/avatars/{avatarId}`, apart from the meeting folders. Every upload gets a new id, stored in `users.avatar_id`. As with meeting files, the content is written before the transaction and deleted if the update fails.
+- `GET /api/profile/avatar` returns the PNG (`image/png`), or 404 without one. `DELETE` answers 204, also when there is nothing to delete. The old image is deleted after the replacing or deleting transaction commits.
+- Changing the avatar locks the user row (`UserRepository.findByIdForUpdate`), so concurrent uploads each delete the image they replaced. `User` is `@DynamicUpdate`, so a concurrent change to another column can't write a deleted image's id back. Keep both.
 
 ## Real-time
 
