@@ -82,7 +82,7 @@ When adding a feature, copy the `meeting/` layout instead of creating layer-wide
 
 ## Avatars
 
-- `PUT /api/profile/avatar` takes a multipart `file` part and answers with `UserResponse`. `AvatarImages` judges it by content alone: at most 5 MB (413), JPEG, PNG or WebP (415), and at most 64 megapixels (413). The dimensions come from the headers and are checked before anything decodes pixels. For WebP that means every frame as well as the canvas (`checkWebpFrames`), because the decoder allocates for the frame.
+- `PUT /api/profile/avatar` takes a multipart `file` part and answers with `UserResponse`. `AvatarImages` judges it by content alone: at most 5 MB (413), JPEG, PNG or WebP (415), and at most 64 megapixels and 16,384 pixels on a side (413). The dimensions come from the headers and are checked before anything decodes pixels. For WebP that means every frame as well as the canvas (`checkWebpFrames`), because the decoder allocates for the frame.
 - The upload itself is never stored. `AvatarImages.reencode` decodes it (content that can't be decoded is 415), scales it to fit 512×512 without enlarging, applies the EXIF orientation and writes a new PNG, so no metadata survives. The stored file is always a PNG.
 - Never parse an upload's PNG metadata as a whole: compressed chunks (`zTXt`, `iTXt`) inflate to many times the file size. The ImageIO reader is set to ignore metadata, and the orientation of a PNG comes from its `eXIf` chunk alone.
 - ImageIO reads JPEG and PNG itself; WebP comes from the TwelveMonkeys `imageio-webp` plugin. The orientation is read with `metadata-extractor`. An upload is at most 5 MB, so reading it into memory is fine here, unlike meeting files.

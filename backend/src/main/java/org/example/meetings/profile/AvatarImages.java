@@ -43,6 +43,9 @@ class AvatarImages {
     /** A small file can declare a huge image, and decoding it takes memory per pixel. */
     private static final long MAX_PIXELS = 64_000_000;
 
+    /** A decoder holds whole rows of the source, so a very long side is costly however few pixels there are. */
+    private static final int MAX_SOURCE_SIDE = 16_384;
+
     /** The longer side of a stored avatar. */
     private static final int MAX_SIDE = 512;
 
@@ -114,6 +117,10 @@ class AvatarImages {
         if ((long) width * height > MAX_PIXELS) {
             throw new ContentTooLargeException(
                     "The image is too large. The limit is " + MAX_PIXELS / 1_000_000 + " megapixels");
+        }
+        if (Math.max(width, height) > MAX_SOURCE_SIDE) {
+            throw new ContentTooLargeException(
+                    "The image is too large. The limit is " + MAX_SOURCE_SIDE + " pixels on a side");
         }
     }
 

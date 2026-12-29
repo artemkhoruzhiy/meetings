@@ -187,6 +187,15 @@ class AvatarImagesTest {
                 .array();
     }
 
+    /** A decoder holds whole rows, so one enormous side costs far more than the pixel count suggests. */
+    @ParameterizedTest
+    @CsvSource({"20000,1", "1,20000"})
+    void rejectsAnImageWithOneEnormousSide(int width, int height) {
+        var content = encode(quadrants(width, height), "png");
+
+        assertThatThrownBy(() -> images.reencode(part(content))).isInstanceOf(ContentTooLargeException.class);
+    }
+
     /** The canvas size is what a reader reports, but the frame is what gets decoded. */
     @Test
     void rejectsAWebpWhoseFrameIsFarLargerThanItsCanvas() {
