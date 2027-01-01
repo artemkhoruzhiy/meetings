@@ -34,12 +34,27 @@ public final class AuthDtos {
 
     /**
      * {@code displayName} is null until the user sets one. {@code avatarId} changes whenever the avatar changes, so
-     * clients can tell that their copy of the image is stale, and is null without an avatar.
+     * clients can tell that their copy of the image is stale, and is null without an avatar. {@code timeZone} is an IANA
+     * zone id, or null for "Automatic", the zone of the device.
      */
-    public record UserResponse(UUID id, String login, String displayName, UUID avatarId, Instant createdAt) {
+    public record UserResponse(
+            UUID id,
+            String login,
+            String displayName,
+            UUID avatarId,
+            String timeZone,
+            TimeFormat timeFormat,
+            Instant createdAt) {
 
         public static UserResponse from(User u) {
-            return new UserResponse(u.getId(), u.getLogin(), u.getDisplayName(), u.getAvatarId(), u.getCreatedAt());
+            return new UserResponse(
+                    u.getId(),
+                    u.getLogin(),
+                    u.getDisplayName(),
+                    u.getAvatarId(),
+                    u.getTimeZone(),
+                    u.getTimeFormat(),
+                    u.getCreatedAt());
         }
     }
 

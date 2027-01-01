@@ -2,6 +2,8 @@ package org.example.meetings.auth;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
@@ -42,6 +44,14 @@ public class User {
     /** Copied into every token issued for the user. Tokens with another version are rejected. */
     @Column(name = "token_version", nullable = false)
     private int tokenVersion = INITIAL_TOKEN_VERSION;
+
+    /** Id of the IANA zone the user sees times in. Null means "Automatic", the zone of the device. */
+    @Column(name = "time_zone", length = 50)
+    private String timeZone;
+
+    @Enumerated(EnumType.STRING)
+    @Column(name = "time_format", nullable = false, length = 20)
+    private TimeFormat timeFormat = TimeFormat.TWENTY_FOUR_HOUR;
 
     protected User() {}
 
@@ -102,6 +112,23 @@ public class User {
     /** Points the user at a newly stored image; null removes the avatar. */
     public void changeAvatar(UUID avatarId) {
         this.avatarId = avatarId;
+    }
+
+    public String getTimeZone() {
+        return timeZone;
+    }
+
+    public TimeFormat getTimeFormat() {
+        return timeFormat;
+    }
+
+    /** A null zone means "Automatic". The format is required. */
+    public void changeTimeSettings(String timeZone, TimeFormat timeFormat) {
+        if (timeFormat == null) {
+            throw new IllegalArgumentException("Time format must not be null");
+        }
+        this.timeZone = timeZone;
+        this.timeFormat = timeFormat;
     }
 
     private static String requireHash(String passwordHash) {

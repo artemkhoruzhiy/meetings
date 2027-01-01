@@ -48,14 +48,28 @@ class UserSchemaTest {
 
     @Test
     void usersHaveATokenVersionThatStartsAtZero() {
+        var version = jdbc.queryForObject(
+                "select token_version from users where id = ?", Integer.class, insertUserWithoutSettings());
+
+        assertThat(version).isZero();
+    }
+
+    @Test
+    void usersStartWithTheAutomaticZoneAndA24HourClock() {
+        var user =
+                jdbc.queryForMap("select time_zone, time_format from users where id = ?", insertUserWithoutSettings());
+
+        assertThat(user.get("time_zone")).isNull();
+        assertThat(user.get("time_format")).isEqualTo("TWENTY_FOUR_HOUR");
+    }
+
+    /** Sets only the columns every account has had from the start, so the others get the migrations' defaults. */
+    private UUID insertUserWithoutSettings() {
         var id = UUID.randomUUID();
         jdbc.update(
                 "insert into users (id, login, password_hash, created_at) values (?, ?, 'hash', current_timestamp)",
                 id,
                 AuthTestSupport.uniqueLogin());
-
-        var version = jdbc.queryForObject("select token_version from users where id = ?", Integer.class, id);
-
-        assertThat(version).isZero();
+        return id;
     }
 }

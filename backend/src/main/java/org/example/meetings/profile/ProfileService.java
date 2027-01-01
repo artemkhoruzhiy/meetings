@@ -4,10 +4,12 @@ import java.util.UUID;
 import org.example.meetings.auth.AuthDtos.TokenResponse;
 import org.example.meetings.auth.AuthDtos.UserResponse;
 import org.example.meetings.auth.TokenIssuer;
+import org.example.meetings.auth.User;
 import org.example.meetings.auth.UserRepository;
 import org.example.meetings.common.InvalidFieldException;
 import org.example.meetings.common.NotFoundException;
 import org.example.meetings.profile.ProfileDtos.ChangePasswordRequest;
+import org.example.meetings.profile.ProfileDtos.UpdatePreferencesRequest;
 import org.example.meetings.profile.ProfileDtos.UpdateProfileRequest;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -29,8 +31,15 @@ public class ProfileService {
 
     @Transactional
     public UserResponse update(UUID userId, UpdateProfileRequest request) {
-        var user = users.findById(userId).orElseThrow(() -> new NotFoundException("User " + userId + " not found"));
+        var user = requireUser(userId);
         user.changeDisplayName(request.displayName());
+        return UserResponse.from(user);
+    }
+
+    @Transactional
+    public UserResponse updatePreferences(UUID userId, UpdatePreferencesRequest request) {
+        var user = requireUser(userId);
+        user.changeTimeSettings(request.timeZone(), request.timeFormat());
         return UserResponse.from(user);
     }
 
@@ -50,5 +59,9 @@ public class ProfileService {
         }
         user.changePassword(passwordEncoder.encode(request.newPassword()));
         return tokens.issue(user);
+    }
+
+    private User requireUser(UUID userId) {
+        return users.findById(userId).orElseThrow(() -> new NotFoundException("User " + userId + " not found"));
     }
 }

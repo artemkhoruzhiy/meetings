@@ -5,6 +5,7 @@ import org.example.meetings.auth.AuthDtos.TokenResponse;
 import org.example.meetings.auth.AuthDtos.UserResponse;
 import org.example.meetings.auth.CurrentUser;
 import org.example.meetings.profile.ProfileDtos.ChangePasswordRequest;
+import org.example.meetings.profile.ProfileDtos.UpdatePreferencesRequest;
 import org.example.meetings.profile.ProfileDtos.UpdateProfileRequest;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -27,6 +28,12 @@ public class ProfileController {
     @PutMapping
     public UserResponse update(@AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdateProfileRequest request) {
         return service.update(CurrentUser.id(jwt), request);
+    }
+
+    @PutMapping("/preferences")
+    public UserResponse updatePreferences(
+            @AuthenticationPrincipal Jwt jwt, @Valid @RequestBody UpdatePreferencesRequest request) {
+        return service.updatePreferences(CurrentUser.id(jwt), request);
     }
 
     /** Invalidates every token of the user, including the one this request came with. The response has its successor. */
