@@ -15,6 +15,7 @@ import {
 import { useCurrentUser, type User } from '@/api/auth'
 import { useUpdateProfile } from '@/api/profile'
 import { toFormErrors } from '@/lib/formErrors'
+import { AvatarEditor } from './AvatarEditor'
 
 export function ProfilePage() {
   const { data: user, error } = useCurrentUser()
@@ -26,7 +27,8 @@ export function ProfilePage() {
 
       {user ? (
         <Card>
-          <Card.Content>
+          <Card.Content className="flex flex-col gap-6">
+            <AvatarEditor user={user} />
             <ProfileForm user={user} />
           </Card.Content>
         </Card>
@@ -39,7 +41,7 @@ export function ProfilePage() {
           </Alert.Content>
         </Alert>
       ) : (
-        <Skeleton className="h-64 w-full rounded-3xl" />
+        <Skeleton className="h-96 w-full rounded-3xl" />
       )}
     </div>
   )

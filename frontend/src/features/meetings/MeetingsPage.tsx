@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react'
-import { AlertDialog, Alert, Button, Card, Chip, Skeleton } from '@heroui/react'
+import { Alert, Button, Card, Chip, Skeleton } from '@heroui/react'
 import { useDeleteMeeting, useMeetings, type Meeting } from '@/api/meetings'
 import { upcomingMeetings } from './upcoming'
+import { ConfirmDialog } from '@/lib/ConfirmDialog'
 import { useNow } from '@/lib/useNow'
 import { CreateMeetingForm } from './CreateMeetingForm'
 import { MeetingFilesButton } from './MeetingFilesButton'
@@ -126,39 +127,16 @@ function DeleteMeetingButton({
       >
         Delete
       </Button>
-      <AlertDialog>
-        <AlertDialog.Backdrop isOpen={confirming} onOpenChange={setConfirming}>
-          <AlertDialog.Container>
-            <AlertDialog.Dialog className="sm:max-w-sm">
-              <AlertDialog.Header>
-                <AlertDialog.Icon status="danger" />
-                <AlertDialog.Heading>Delete this meeting?</AlertDialog.Heading>
-              </AlertDialog.Header>
-              <AlertDialog.Body>
-                <p className="wrap-anywhere">
-                  {meeting.title} will be deleted for good
-                  {fileCount > 0 && `, together with its ${fileCount === 1 ? 'file' : `${fileCount} files`}`}.
-                </p>
-              </AlertDialog.Body>
-              <AlertDialog.Footer>
-                <Button slot="close" variant="tertiary" className="max-sm:min-h-11">
-                  Cancel
-                </Button>
-                <Button
-                  variant="danger"
-                  className="max-sm:min-h-11"
-                  onPress={() => {
-                    setConfirming(false)
-                    onDelete()
-                  }}
-                >
-                  Delete meeting
-                </Button>
-              </AlertDialog.Footer>
-            </AlertDialog.Dialog>
-          </AlertDialog.Container>
-        </AlertDialog.Backdrop>
-      </AlertDialog>
+      <ConfirmDialog
+        isOpen={confirming}
+        onOpenChange={setConfirming}
+        heading="Delete this meeting?"
+        confirmLabel="Delete meeting"
+        onConfirm={onDelete}
+      >
+        {meeting.title} will be deleted for good
+        {fileCount > 0 && `, together with its ${fileCount === 1 ? 'file' : `${fileCount} files`}`}.
+      </ConfirmDialog>
     </>
   )
 }
