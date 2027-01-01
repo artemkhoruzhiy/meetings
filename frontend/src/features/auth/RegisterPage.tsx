@@ -5,9 +5,8 @@ import { useLogin, useRegister, type Credentials } from '@/api/auth'
 import { AuthShell } from './AuthShell'
 import { useAuthLocationState, type AuthLocationState } from './authLocationState'
 import { toFormErrors } from '@/lib/formErrors'
-import { PasswordField } from './PasswordField'
-
-const MIN_PASSWORD = 8
+import { MIN_PASSWORD, passwordLengthError } from '@/lib/newPassword'
+import { PasswordField } from '@/lib/PasswordField'
 
 export function RegisterPage() {
   const register = useRegister()
@@ -66,11 +65,7 @@ export function RegisterPage() {
         <PasswordField
           autoComplete="new-password"
           description={`At least ${MIN_PASSWORD} characters.`}
-          validate={(v) => {
-            if (!v) return 'Enter a password'
-            if (v.length < MIN_PASSWORD) return `Password must be at least ${MIN_PASSWORD} characters`
-            return null
-          }}
+          validate={(v) => (v ? passwordLengthError(v) : 'Enter a password')}
         />
         {errors.form && (
           <p role="alert" className="text-sm text-danger">

@@ -77,7 +77,7 @@ export function uploadMeetingFile(
     xhr.onload = () => {
       const body = parseJson(xhr.responseText)
       if (xhr.status >= 200 && xhr.status < 300) resolve(body as MeetingFile)
-      else reject(toApiError(xhr.status, xhr.statusText, body, token !== null))
+      else reject(toApiError(xhr.status, xhr.statusText, body, token))
     }
     xhr.onerror = () =>
       reject(new ApiError(0, "The upload didn't reach the server. Check your connection and try again."))

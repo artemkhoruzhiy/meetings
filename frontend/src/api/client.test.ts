@@ -71,3 +71,20 @@ test('drops the token when the backend rejects it', async () => {
   await expect(api('/meetings')).rejects.toEqual(new ApiError(401, 'Invalid or expired bearer token'))
   expect(getToken()).toBeNull()
 })
+
+test('keeps a token that replaced the rejected one while the request was running', async () => {
+  let respond!: (response: Response) => void
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise<Response>((resolve) => (respond = resolve))),
+  )
+  setToken('old.token.value', inAnHour())
+
+  const request = api('/meetings')
+  // A password change revokes the old token and brings a new one.
+  setToken('new.token.value', inAnHour())
+  respond(new Response(JSON.stringify({ status: 401, detail: 'Invalid or expired bearer token' }), { status: 401 }))
+
+  await expect(request).rejects.toBeInstanceOf(ApiError)
+  expect(getToken()).toBe('new.token.value')
+})
