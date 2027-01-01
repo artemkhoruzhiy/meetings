@@ -1,11 +1,17 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { authKeys, type User } from './auth'
+import { authKeys, type TokenResponse, type User } from './auth'
 import { api, apiFetch } from './client'
+import { setToken } from './token'
 
 // Mirrors ProfileDtos on the backend.
 export interface UpdateProfileRequest {
   /** The backend strips surrounding whitespace; an empty value removes the name. */
   displayName: string
+}
+
+export interface ChangePasswordRequest {
+  currentPassword: string
+  newPassword: string
 }
 
 export const profileKeys = {
@@ -17,6 +23,18 @@ export function useUpdateProfile() {
   return useMutation({
     mutationFn: (body: UpdateProfileRequest) => api<User>('/profile', { method: 'PUT', body: JSON.stringify(body) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.me }),
+  })
+}
+
+/**
+ * Changes the password, which revokes every token of the user. Stores the one that comes back, so this browser stays
+ * logged in. Invalidates nothing, because no cached data depends on the password.
+ */
+export function useChangePassword() {
+  return useMutation({
+    mutationFn: (body: ChangePasswordRequest) =>
+      api<TokenResponse>('/profile/password', { method: 'PUT', body: JSON.stringify(body) }),
+    onSuccess: ({ token, expiresAt }) => setToken(token, expiresAt),
   })
 }
 

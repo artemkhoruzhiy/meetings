@@ -40,6 +40,18 @@ test('states the password rule before the user submits', async () => {
   expect(await screen.findByLabelText(/^Password/)).toHaveAccessibleDescription('At least 8 characters.')
 })
 
+test('explains that a password is too long instead of cutting it off', async () => {
+  const fetchMock = vi.fn()
+  vi.stubGlobal('fetch', fetchMock)
+  renderRegister()
+
+  await fillAndSubmit('bob', 'a'.repeat(73))
+
+  expect(await screen.findByText('Password must be at most 72 characters')).toBeInTheDocument()
+  expect(screen.getByLabelText(/^Password/)).toHaveValue('a'.repeat(73))
+  expect(fetchMock).not.toHaveBeenCalled()
+})
+
 test('registers a new account and logs straight in', async () => {
   const fetchMock = vi.fn().mockResolvedValueOnce(json(user, 201)).mockResolvedValueOnce(json(token()))
   vi.stubGlobal('fetch', fetchMock)

@@ -1,28 +1,47 @@
 import { useState } from 'react'
-import { Button, Description, FieldError, InputGroup, Label, TextField } from '@heroui/react'
+import { Button, Description, FieldError, InputGroup, Label, TextField, type TextFieldProps } from '@heroui/react'
 
-interface Props {
+interface Props extends Pick<TextFieldProps, 'isInvalid' | 'isReadOnly' | 'onChange'> {
+  name?: string
+  label?: string
   autoComplete: 'current-password' | 'new-password'
   description?: string
   validate: (value: string) => string | null
 }
 
-/** Password input with a show/hide toggle. Paste and password managers keep working. */
-export function PasswordField({ autoComplete, description, validate }: Props) {
+/**
+ * Password input with a show/hide toggle. Paste and password managers keep working. It has no maxLength: that would
+ * silently cut off a pasted password, and the user would save another one than they think.
+ */
+export function PasswordField({
+  name = 'password',
+  label = 'Password',
+  autoComplete,
+  description,
+  validate,
+  ...fieldProps
+}: Props) {
   const [visible, setVisible] = useState(false)
 
   return (
-    <TextField isRequired fullWidth name="password" type={visible ? 'text' : 'password'} validate={validate}>
-      <Label>Password</Label>
+    <TextField
+      {...fieldProps}
+      isRequired
+      fullWidth
+      name={name}
+      type={visible ? 'text' : 'password'}
+      validate={validate}
+    >
+      <Label>{label}</Label>
       <InputGroup fullWidth className="min-h-11 sm:min-h-10">
-        <InputGroup.Input autoComplete={autoComplete} maxLength={72} spellCheck={false} />
+        <InputGroup.Input autoComplete={autoComplete} spellCheck={false} />
         <InputGroup.Suffix className="border-s-transparent px-0.5">
           <Button
             isIconOnly
             variant="ghost"
             size="sm"
             className="size-11 sm:size-9"
-            aria-label={visible ? 'Hide password' : 'Show password'}
+            aria-label={`${visible ? 'Hide' : 'Show'} ${label.toLowerCase()}`}
             onPress={() => setVisible((v) => !v)}
           >
             {visible ? <EyeOffIcon /> : <EyeIcon />}

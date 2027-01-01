@@ -5,7 +5,7 @@ import { useLogin } from '@/api/auth'
 import { AuthShell } from './AuthShell'
 import { useAuthLocationState } from './authLocationState'
 import { toFormErrors } from '@/lib/formErrors'
-import { PasswordField } from './PasswordField'
+import { PasswordField } from '@/lib/PasswordField'
 
 export function LoginPage() {
   const login = useLogin()
