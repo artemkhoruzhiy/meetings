@@ -1,5 +1,6 @@
+import { onTestFinished } from 'vitest'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { useCurrentUser } from '@/api/auth'
 import { setToken } from '@/api/token'
 import { stubPictures } from '@/test/pictures'
@@ -8,17 +9,19 @@ import { AvatarEditor } from './AvatarEditor'
 
 const problem = (status: number, detail: string) => Response.json({ detail }, { status })
 
-/** A backend with one user. `onChange` can answer a `PUT` or `DELETE` of the avatar with a failure instead. */
-function stubApi(avatarId: string | null, onChange?: (method: string) => Promise<Response> | Response) {
+type Answer = Response | undefined
+
+/** A backend with one user. `answer` can answer a request for the avatar itself, e.g. with a failure. */
+function stubApi(avatarId: string | null, answer?: (method: string) => Promise<Answer> | Answer) {
   let current = avatarId
   const fetch = vi.fn(async (url: string, init?: RequestInit) => {
     if (url.endsWith('/auth/me')) {
       return Response.json({ id: 'u1', login: 'alice', displayName: null, avatarId: current, createdAt: '' })
     }
     const method = init?.method ?? 'GET'
+    const answered = await answer?.(method)
+    if (answered) return answered
     if (method === 'GET') return new Response(`picture ${current}`, { headers: { 'Content-Type': 'image/png' } })
-    const failure = await onChange?.(method)
-    if (failure) return failure
     current = method === 'PUT' ? 'uploaded' : null
     return method === 'PUT' ? Response.json({}) : new Response(null, { status: 204 })
   })
@@ -171,7 +174,13 @@ test('one pointer drags the picture and a second one zooms it', async () => {
   expect(y).toBeCloseTo(150)
   expect(x).toBeGreaterThan(200)
 
+  // The finger that stays down goes on dragging: a tenth of the crop area is 30 of the picture's pixels.
   fireEvent.lostPointerCapture(area, { pointerId: 1 })
+  fireEvent.pointerMove(area, { pointerId: 2, clientX: 110, clientY: 100 })
+  const [, draggedX, , draggedSize] = drawImage.mock.lastCall!
+  expect(draggedX - x).toBeCloseTo(30)
+  expect(draggedSize).toBeCloseTo(300)
+
   fireEvent.lostPointerCapture(area, { pointerId: 2 })
   const draws = drawImage.mock.calls.length
   fireEvent.pointerMove(area, { pointerId: 1, clientX: 0, clientY: 0 })
@@ -193,11 +202,15 @@ test('a click moves the clicked point to the middle, but the end of a drag does 
   fireEvent.click(area, { clientX: 310, clientY: 160 })
   expect(drawImage).toHaveBeenLastCalledWith(expect.anything(), 400, 150, 300, 300, 0, 0, 512, 512)
 
+  // Dragged away and back.
   const draws = drawImage.mock.calls.length
   fireEvent.pointerDown(area, { pointerId: 1, button: 0, clientX: 310, clientY: 160 })
+  fireEvent.pointerMove(area, { pointerId: 1, clientX: 280, clientY: 160 })
+  fireEvent.pointerMove(area, { pointerId: 1, clientX: 310, clientY: 160 })
   fireEvent.lostPointerCapture(area, { pointerId: 1 })
-  fireEvent.click(area, { clientX: 280, clientY: 160 })
-  expect(drawImage).toHaveBeenCalledTimes(draws)
+  fireEvent.click(area, { clientX: 310, clientY: 160 })
+  expect(drawImage).toHaveBeenCalledTimes(draws + 2)
+  expect(drawImage).toHaveBeenLastCalledWith(expect.anything(), 400, 150, 300, 300, 0, 0, 512, 512)
 })
 
 test('cancelling the crop uploads nothing', async () => {
@@ -216,7 +229,7 @@ test('cancelling the crop uploads nothing', async () => {
 test('a failed upload stays in the dialog with its message and can be retried', async () => {
   stubPictures({ width: 800, height: 600 })
   const answers = [problem(413, 'The file is too large. The limit is 5 MB')]
-  stubApi(null, () => answers.shift()!)
+  stubApi(null, () => answers.shift())
   renderEditor()
   await choose(photo)
   await cropArea()
@@ -227,6 +240,22 @@ test('a failed upload stays in the dialog with its message and can be retried', 
   save()
   await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
   expect(await screen.findByRole('img', { name: 'Your avatar' })).toBeInTheDocument()
+})
+
+test('without a connection the upload fails instead of locking the dialog', async () => {
+  stubPictures({ width: 800, height: 600 })
+  stubApi(null, () => Promise.reject(new TypeError('Failed to fetch')))
+  renderEditor()
+  await choose(photo)
+  await cropArea()
+  onlineManager.setOnline(false)
+  onTestFinished(() => onlineManager.setOnline(true))
+
+  save()
+
+  expect(await screen.findByText(/Could not reach the server/)).toBeInTheDocument()
+  fireEvent.click(screen.getByRole('button', { name: 'Cancel' }))
+  await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
 })
 
 test('the dialog stays open while the upload is running', async () => {
@@ -252,8 +281,10 @@ test('removes the avatar once confirmed and moves the focus to the upload button
   stubPictures({ width: 800, height: 600 })
   const fetch = stubApi('first')
   renderEditor()
+  // Until the picture has loaded, the initials are there too.
+  await screen.findByRole('img', { name: 'Your avatar' })
 
-  fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
   const confirmation = await screen.findByRole('alertdialog', { name: 'Remove your photo?' })
   expect(changes(fetch)).toHaveLength(0)
   fireEvent.click(within(confirmation).getByRole('button', { name: 'Remove' }))
@@ -265,9 +296,30 @@ test('removes the avatar once confirmed and moves the focus to the upload button
   await waitFor(() => expect(screen.getByRole('button', { name: 'Upload photo' })).toHaveFocus())
 })
 
+test('a removed avatar does not come back while the next one loads', async () => {
+  stubPictures({ width: 800, height: 600 })
+  let gets = 0
+  // The first avatar loads, the second one never does.
+  stubApi('first', (method) => (method === 'GET' && ++gets > 1 ? new Promise<Answer>(() => {}) : undefined))
+  renderEditor()
+  await screen.findByRole('img', { name: 'Your avatar' })
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+  fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
+  await screen.findByText('Photo removed.')
+
+  await choose(photo)
+  await cropArea()
+  save()
+
+  await screen.findByText('Photo saved.')
+  expect(screen.getByRole('button', { name: 'Replace photo' })).toBeInTheDocument()
+  expect(screen.queryByRole('img', { name: 'Your avatar' })).not.toBeInTheDocument()
+  expect(screen.getByText('A')).toBeInTheDocument()
+})
+
 test('keeps the avatar when removing it fails', async () => {
   stubPictures({ width: 800, height: 600 })
-  stubApi('first', () => problem(500, 'Database is down'))
+  stubApi('first', (method) => (method === 'DELETE' ? problem(500, 'Database is down') : undefined))
   renderEditor()
 
   fireEvent.click(await screen.findByRole('button', { name: 'Remove' }))

@@ -20,7 +20,7 @@ export function stubPictures({ width, height }: { width: number; height: number 
   ]
   vi.stubGlobal(
     'createImageBitmap',
-    vi.fn(async () => ({ width, height })),
+    vi.fn(async () => ({ width, height, close: vi.fn() })),
   )
   HTMLElement.prototype.setPointerCapture ??= () => {}
   onTestFinished(() => spies.forEach((spy) => spy.mockRestore()))

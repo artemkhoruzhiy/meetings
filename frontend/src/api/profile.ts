@@ -27,16 +27,17 @@ export function useUpdateProfile() {
  * @param avatarId `User.avatarId`. Every avatar has its own, so a loaded one never goes stale.
  */
 export function useAvatar(avatarId: string | null): string | undefined {
-  const { data } = useQuery({
+  const { data } = useQuery<string | null>({
     queryKey: profileKeys.avatar(avatarId),
     queryFn: async () => toDataUrl(await (await apiFetch('/profile/avatar')).blob()),
     enabled: avatarId !== null,
     staleTime: Infinity,
+    // Having no avatar counts as loaded, so that a removed one isn't the placeholder for the next.
+    initialData: avatarId === null ? null : undefined,
     // Shows the replaced avatar until the new one has loaded, instead of flashing the initials.
     placeholderData: keepPreviousData,
   })
-  // Without this, the placeholder would bring a removed avatar back.
-  return avatarId === null ? undefined : data
+  return data ?? undefined
 }
 
 function toDataUrl(blob: Blob): Promise<string> {
@@ -52,6 +53,8 @@ function toDataUrl(blob: Blob): Promise<string> {
 export function useUploadAvatar() {
   const queryClient = useQueryClient()
   return useMutation({
+    // Without a connection, fail at once. By default the mutation would wait for it, and the crop dialog with it.
+    networkMode: 'always',
     mutationFn: async (picture: Promise<Blob>) => {
       const form = new FormData()
       form.append('file', await picture, 'avatar.png')

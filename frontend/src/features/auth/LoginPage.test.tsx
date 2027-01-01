@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider, type InitialEntry } from 'react-router'
 import { RequireAuth } from '@/app/RequireAuth'
@@ -9,7 +9,7 @@ import { RegisterPage } from './RegisterPage'
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
 const token = () => ({ token: 'a.b.c', tokenType: 'Bearer', expiresAt: new Date(Date.now() + 3600_000).toISOString() })
 
-function renderApp(initialEntry: InitialEntry = '/meetings') {
+function renderApp(initialEntry: InitialEntry = '/meetings', queryClient = new QueryClient()) {
   const router = createMemoryRouter(
     [
       { path: '/login', element: <LoginPage /> },
@@ -19,7 +19,7 @@ function renderApp(initialEntry: InitialEntry = '/meetings') {
     { initialEntries: [initialEntry] },
   )
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={queryClient}>
       <RouterProvider router={router} />
     </QueryClientProvider>,
   )
@@ -50,6 +50,18 @@ test('logs in, stores the token and returns to the requested page', async () => 
   expect(getToken()).toBe('a.b.c')
   expect(fetchMock).toHaveBeenCalledWith('/api/auth/login', expect.objectContaining({ method: 'POST' }))
   expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ login: 'alice', password: 'correct-horse-battery' })
+})
+
+test('drops what the previous user left in the cache', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(token())))
+  const queryClient = new QueryClient()
+  queryClient.setQueryData(['auth', 'me'], { login: 'bob' })
+  renderApp('/login', queryClient)
+
+  fillAndSubmit('alice', 'correct-horse-battery')
+
+  await waitFor(() => expect(getToken()).toBe('a.b.c'))
+  expect(queryClient.getQueryCache().getAll()).toHaveLength(0)
 })
 
 test('shows the backend error for bad credentials', async () => {

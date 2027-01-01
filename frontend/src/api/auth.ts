@@ -31,10 +31,15 @@ export const authKeys = {
 }
 
 export function useLogin() {
+  const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (body: Credentials) =>
       api<TokenResponse>('/auth/login', { method: 'POST', body: JSON.stringify(body) }),
-    onSuccess: ({ token, expiresAt }) => setToken(token, expiresAt),
+    onSuccess: ({ token, expiresAt }) => {
+      // A session that ended without logging out, such as an expired one, leaves its user's data in the cache.
+      queryClient.removeQueries()
+      setToken(token, expiresAt)
+    },
   })
 }
 

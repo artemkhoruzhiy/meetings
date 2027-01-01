@@ -2,8 +2,8 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { loginAsNewUser, storedToken } from './helpers.ts'
 
 /**
- * A landscape picture with a colour in each quarter: red and green above, blue and white below. It is drawn by the
- * browser so the repository needs no binary fixture.
+ * A landscape picture with a colour in each quarter: red and green above, blue and white below. Black strips mark its
+ * left and right edges. It is drawn by the browser so the repository needs no binary fixture.
  */
 async function pngFile(page: Page) {
   const dataUrl = await page.evaluate(() => {
@@ -20,6 +20,9 @@ async function pngFile(page: Page) {
       context.fillStyle = colour
       context.fillRect(x, y, 400, 300)
     }
+    context.fillStyle = '#000'
+    context.fillRect(0, 0, 40, 600)
+    context.fillRect(760, 0, 40, 600)
     return canvas.toDataURL('image/png')
   })
   return { name: 'photo.png', mimeType: 'image/png', buffer: Buffer.from(dataUrl.split(',')[1], 'base64') }
@@ -32,21 +35,27 @@ const pageAvatar = (page: Page) => page.getByRole('img', { name: 'Your avatar' }
 /** The header's picture is decorative (the link is named after the user), so it has no role to select it by. */
 const headerAvatar = (page: Page) => mainNav(page).locator('img')
 
-/** The colours in the middle of the avatar's quarters: top left, top right, bottom left, bottom right. */
+/** The colours in the avatar's corners: top left, top right, bottom left, bottom right. */
 function avatarColours(page: Page) {
   return pageAvatar(page).evaluate((image: HTMLImageElement) => {
     const canvas = document.createElement('canvas')
-    canvas.width = canvas.height = 4
+    canvas.width = canvas.height = 16
     const context = canvas.getContext('2d')!
-    context.drawImage(image, 0, 0, 4, 4)
+    context.drawImage(image, 0, 0, 16, 16)
     return [
       [0, 0],
-      [3, 0],
-      [0, 3],
-      [3, 3],
+      [15, 0],
+      [0, 15],
+      [15, 15],
     ].map(([x, y]) => {
       const [red, green, blue] = context.getImageData(x, y, 1, 1).data.map((channel) => Math.round(channel / 255))
-      const names: Record<string, string> = { '100': 'red', '010': 'green', '001': 'blue', '111': 'white' }
+      const names: Record<string, string> = {
+        '000': 'black',
+        '100': 'red',
+        '010': 'green',
+        '001': 'blue',
+        '111': 'white',
+      }
       return names[`${red}${green}${blue}`]
     })
   })
@@ -115,19 +124,16 @@ test.describe('avatar', () => {
     await expect(pageAvatar(page)).toBeVisible()
     await expect(headerAvatar(page)).toBeVisible()
     await expect(page.locator('body[data-same-document]')).toBeAttached()
-    // The picture is landscape, so a square one was cropped. NaN until it has loaded.
-    await expect
-      .poll(() => pageAvatar(page).evaluate((image: HTMLImageElement) => image.naturalWidth / image.naturalHeight))
-      .toBe(1)
-    // Untouched, the crop is the largest square in the middle of the picture.
+    // Untouched, the crop is the largest square in the middle of the picture. The black edges are outside it.
     expect(await avatarColours(page)).toEqual(['red', 'green', 'blue', 'white'])
     await page.reload()
     await expect(pageAvatar(page)).toBeVisible()
     await expect(headerAvatar(page)).toBeVisible()
   })
 
-  // Each of these zooms in and moves the picture down and to the right, which leaves only its red corner in the crop.
-  const RED_CORNER = ['red', 'red', 'red', 'red']
+  // Each of these zooms in and moves the picture down and to the right, which leaves only its top left corner in the
+  // crop: the black edge and some of the red quarter.
+  const TOP_LEFT_CORNER = ['black', 'red', 'black', 'red']
 
   test('the photo can be chosen, moved, zoomed and saved with the keyboard alone', async ({ page }) => {
     const photo = await pngFile(page)
@@ -151,7 +157,7 @@ test.describe('avatar', () => {
     await expect(cropDialog(page)).toBeHidden()
     await expect(page.getByRole('button', { name: 'Replace photo' })).toBeFocused()
     await expect(pageAvatar(page)).toBeVisible()
-    expect(await avatarColours(page)).toEqual(RED_CORNER)
+    expect(await avatarColours(page)).toEqual(TOP_LEFT_CORNER)
   })
 
   test('a photo moved and zoomed with the mouse replaces the avatar', async ({ page }) => {
@@ -173,7 +179,8 @@ test.describe('avatar', () => {
     }
     await savePhoto(page)
 
-    await expect.poll(() => avatarColours(page)).toEqual(RED_CORNER)
+    await expect.poll(() => avatarColours(page)).toEqual(TOP_LEFT_CORNER)
+    await expect(headerAvatar(page)).toHaveAttribute('src', (await pageAvatar(page).getAttribute('src'))!)
   })
 
   test.describe('on a phone', () => {
@@ -206,7 +213,7 @@ test.describe('avatar', () => {
       await savePhoto(page)
 
       await expect(pageAvatar(page)).toBeVisible()
-      expect(await avatarColours(page)).toEqual(RED_CORNER)
+      expect(await avatarColours(page)).toEqual(TOP_LEFT_CORNER)
     })
   })
 

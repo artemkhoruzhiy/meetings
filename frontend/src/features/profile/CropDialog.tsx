@@ -11,6 +11,7 @@ import {
   type SetStateAction,
 } from 'react'
 import { Button, Label, Modal, Slider, Spinner } from '@heroui/react'
+import { ApiError } from '@/api/client'
 import { useUploadAvatar } from '@/api/profile'
 import { toFormErrors } from '@/lib/formErrors'
 import { largestCrop, MAX_ZOOM, movePicture, zoomOf, zoomTo, type Crop } from './crop'
@@ -93,7 +94,9 @@ export function CropDialog({
 
 function toPng(canvas: HTMLCanvasElement): Promise<Blob> {
   return new Promise((resolve, reject) =>
-    canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error("The picture couldn't be encoded")))),
+    canvas.toBlob((blob) =>
+      blob ? resolve(blob) : reject(new ApiError(0, "This picture can't be saved. Choose another one.")),
+    ),
   )
 }
 
@@ -122,7 +125,7 @@ function gesture(pointers: Map<number, Point>) {
   }
 }
 
-/** A press that ends within this many CSS pixels of where it began is a click, not a drag. */
+/** A press that stays within this many CSS pixels of where it began is a click, not a drag. */
 const CLICK_TOLERANCE = 4
 
 /**
@@ -142,6 +145,7 @@ function CropArea({
 }) {
   const pointers = useRef(new Map<number, Point>())
   const pressedAt = useRef<Point>({ x: 0, y: 0 })
+  const dragged = useRef(false)
   const hintId = useId()
 
   useLayoutEffect(() => {
@@ -156,10 +160,13 @@ function CropArea({
     e.currentTarget.setPointerCapture(e.pointerId)
     pressedAt.current = { x: e.clientX, y: e.clientY }
     pointers.current.set(e.pointerId, pressedAt.current)
+    dragged.current = pointers.current.size > 1
   }
 
   function onPointerMove(e: PointerEvent<HTMLCanvasElement>) {
     if (!pointers.current.has(e.pointerId)) return
+    const { x, y } = pressedAt.current
+    if (Math.hypot(e.clientX - x, e.clientY - y) > CLICK_TOLERANCE) dragged.current = true
     const before = gesture(pointers.current)
     pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
     const after = gesture(pointers.current)
@@ -173,7 +180,7 @@ function CropArea({
 
   function onClick(e: MouseEvent<HTMLCanvasElement>) {
     // The browser also reports a click at the end of a drag.
-    if (Math.hypot(e.clientX - pressedAt.current.x, e.clientY - pressedAt.current.y) > CLICK_TOLERANCE) return
+    if (dragged.current) return
     const area = e.currentTarget.getBoundingClientRect()
     const dx = 0.5 - (e.clientX - area.left) / area.width
     const dy = 0.5 - (e.clientY - area.top) / area.height

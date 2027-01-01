@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react'
-import { AlertDialog, Alert, Button, Chip, Label, Link, Modal, ProgressBar, Skeleton } from '@heroui/react'
+import { Alert, Button, Chip, Label, Link, Modal, ProgressBar, Skeleton } from '@heroui/react'
 import { DropZone, FileTrigger, isFileDropItem } from 'react-aria-components'
 import type { Meeting } from '@/api/meetings'
 import {
@@ -12,6 +12,7 @@ import {
   type MeetingFileKind,
   type MeetingFileStatus,
 } from '@/api/meetingFiles'
+import { ConfirmDialog } from '@/lib/ConfirmDialog'
 import { formatContentType, formatDuration, formatFileSize, formatPageCount, formatUploadedAt } from './formatFile'
 import { rejectionReason } from './validateFile'
 
@@ -272,36 +273,15 @@ function FileRow({
       >
         Delete
       </Button>
-      <AlertDialog>
-        <AlertDialog.Backdrop isOpen={confirming} onOpenChange={setConfirming}>
-          <AlertDialog.Container>
-            <AlertDialog.Dialog className="sm:max-w-sm">
-              <AlertDialog.Header>
-                <AlertDialog.Icon status="danger" />
-                <AlertDialog.Heading>Delete this file?</AlertDialog.Heading>
-              </AlertDialog.Header>
-              <AlertDialog.Body>
-                <p className="wrap-anywhere">{file.name} will be deleted for good.</p>
-              </AlertDialog.Body>
-              <AlertDialog.Footer>
-                <Button slot="close" variant="tertiary" className={TOUCH_TARGET}>
-                  Cancel
-                </Button>
-                <Button
-                  variant="danger"
-                  className={TOUCH_TARGET}
-                  onPress={() => {
-                    setConfirming(false)
-                    onDelete()
-                  }}
-                >
-                  Delete file
-                </Button>
-              </AlertDialog.Footer>
-            </AlertDialog.Dialog>
-          </AlertDialog.Container>
-        </AlertDialog.Backdrop>
-      </AlertDialog>
+      <ConfirmDialog
+        isOpen={confirming}
+        onOpenChange={setConfirming}
+        heading="Delete this file?"
+        confirmLabel="Delete file"
+        onConfirm={onDelete}
+      >
+        {file.name} will be deleted for good.
+      </ConfirmDialog>
     </li>
   )
 }
