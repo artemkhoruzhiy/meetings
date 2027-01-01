@@ -1,6 +1,8 @@
 package org.example.meetings.profile;
 
+import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import org.example.meetings.auth.NewPassword;
 
 /** Request/response contracts for the profile API. */
 public final class ProfileDtos {
@@ -19,4 +21,11 @@ public final class ProfileDtos {
             displayName = displayName == null ? null : displayName.strip();
         }
     }
+
+    public record ChangePasswordRequest(
+            @NotBlank(message = "Enter your current password")
+            String currentPassword,
+
+            @NotBlank(message = "Enter a new password") @NewPassword
+            String newPassword) {}
 }

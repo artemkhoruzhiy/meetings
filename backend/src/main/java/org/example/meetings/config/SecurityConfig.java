@@ -4,6 +4,7 @@ import java.nio.charset.StandardCharsets;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.SecretKeySpec;
 import org.example.meetings.auth.JwtProperties;
+import org.example.meetings.auth.TokenVersionValidator;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -69,11 +70,16 @@ public class SecurityConfig {
     }
 
     @Bean
-    JwtDecoder jwtDecoder(JwtProperties properties) {
+    JwtDecoder jwtDecoder(JwtProperties properties, TokenVersionValidator tokenVersion) {
         var decoder = NimbusJwtDecoder.withSecretKey(signingKey(properties))
                 .macAlgorithm(MacAlgorithm.HS256)
                 .build();
-        decoder.setJwtValidator(JwtValidators.createDefaultWithIssuer(properties.issuer()));
+        var standardChecks = JwtValidators.createDefaultWithIssuer(properties.issuer());
+        // The version check queries the database, so it runs only for a token that passes everything else.
+        decoder.setJwtValidator(jwt -> {
+            var result = standardChecks.validate(jwt);
+            return result.hasErrors() ? result : tokenVersion.validate(jwt);
+        });
         return decoder;
     }
 

@@ -17,6 +17,8 @@ import org.hibernate.annotations.DynamicUpdate;
 @DynamicUpdate
 public class User {
 
+    static final int INITIAL_TOKEN_VERSION = 0;
+
     @Id
     private UUID id;
 
@@ -37,6 +39,10 @@ public class User {
     @Column(name = "avatar_id")
     private UUID avatarId;
 
+    /** Copied into every token issued for the user. Tokens with another version are rejected. */
+    @Column(name = "token_version", nullable = false)
+    private int tokenVersion = INITIAL_TOKEN_VERSION;
+
     protected User() {}
 
     /** Takes an already-encoded password; the raw password never reaches the entity. */
@@ -44,12 +50,9 @@ public class User {
         if (login == null || login.isBlank()) {
             throw new IllegalArgumentException("Login must not be blank");
         }
-        if (passwordHash == null || passwordHash.isBlank()) {
-            throw new IllegalArgumentException("Password hash must not be blank");
-        }
         this.id = UUID.randomUUID();
         this.login = login;
-        this.passwordHash = passwordHash;
+        this.passwordHash = requireHash(passwordHash);
         this.createdAt = Instant.now();
     }
 
@@ -63,6 +66,16 @@ public class User {
 
     public String getPasswordHash() {
         return passwordHash;
+    }
+
+    /** Takes an already-encoded password. Every token issued so far stops working. */
+    public void changePassword(String passwordHash) {
+        this.passwordHash = requireHash(passwordHash);
+        this.tokenVersion++;
+    }
+
+    public int getTokenVersion() {
+        return tokenVersion;
     }
 
     public Instant getCreatedAt() {
@@ -89,5 +102,12 @@ public class User {
     /** Points the user at a newly stored image; null removes the avatar. */
     public void changeAvatar(UUID avatarId) {
         this.avatarId = avatarId;
+    }
+
+    private static String requireHash(String passwordHash) {
+        if (passwordHash == null || passwordHash.isBlank()) {
+            throw new IllegalArgumentException("Password hash must not be blank");
+        }
+        return passwordHash;
     }
 }

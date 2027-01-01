@@ -46,6 +46,9 @@ class AuthorizationTest {
     @Autowired
     JwtProperties jwt;
 
+    @Autowired
+    UserRepository users;
+
     @Test
     void protectedEndpointRequiresToken() throws Exception {
         mvc.perform(get("/api/meetings"))
@@ -106,7 +109,7 @@ class AuthorizationTest {
         var foreignEncoder = NimbusJwtEncoder.withSecretKey(foreignKey).build();
         var now = Instant.now();
 
-        var token = encode(foreignEncoder, claims(now, now.plus(1, ChronoUnit.HOURS), jwt.issuer()));
+        var token = encode(foreignEncoder, claims(now, now.plus(1, ChronoUnit.HOURS), jwt.issuer(), savedUser()));
 
         mvc.perform(get("/api/meetings").with(bearer(token))).andExpect(status().isUnauthorized());
     }
@@ -115,7 +118,7 @@ class AuthorizationTest {
     void rejectsExpiredToken() throws Exception {
         // Further in the past than the validator's 60-second clock skew allowance.
         var issued = Instant.now().minus(2, ChronoUnit.HOURS);
-        var token = encode(appEncoder, claims(issued, issued.plus(1, ChronoUnit.HOURS), jwt.issuer()));
+        var token = encode(appEncoder, claims(issued, issued.plus(1, ChronoUnit.HOURS), jwt.issuer(), savedUser()));
 
         mvc.perform(get("/api/meetings").with(bearer(token)))
                 .andExpect(status().isUnauthorized())
@@ -125,9 +128,49 @@ class AuthorizationTest {
     @Test
     void rejectsTokenFromAnotherIssuer() throws Exception {
         var now = Instant.now();
-        var token = encode(appEncoder, claims(now, now.plus(1, ChronoUnit.HOURS), "someone-else"));
+        var token = encode(appEncoder, claims(now, now.plus(1, ChronoUnit.HOURS), "someone-else", savedUser()));
 
         mvc.perform(get("/api/meetings").with(bearer(token))).andExpect(status().isUnauthorized());
+    }
+
+    /** Tokens issued before versions existed have no claim. They keep working until the first password change. */
+    @Test
+    void tokenWithoutAVersionCountsAsTheInitialOne() throws Exception {
+        var user = savedUser();
+        var now = Instant.now();
+        var token = encode(appEncoder, claims(now, now.plus(1, ChronoUnit.HOURS), jwt.issuer(), user));
+
+        mvc.perform(get("/api/auth/me").with(bearer(token))).andExpect(status().isOk());
+
+        user.changePassword("another-hash");
+        users.save(user);
+
+        mvc.perform(get("/api/auth/me").with(bearer(token)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Invalid or expired bearer token"));
+    }
+
+    @Test
+    void rejectsTokenOfAUserThatDoesNotExist() throws Exception {
+        var now = Instant.now();
+        var neverSaved = new User("nobody", "hash");
+        var token = encode(appEncoder, claims(now, now.plus(1, ChronoUnit.HOURS), jwt.issuer(), neverSaved));
+
+        mvc.perform(get("/api/meetings").with(bearer(token))).andExpect(status().isUnauthorized());
+    }
+
+    /** Another app may share the key without using our claims. That is a 401, not a failure to read the claim. */
+    @Test
+    void rejectsTokenFromAnotherIssuerWithoutAUserId() throws Exception {
+        var now = Instant.now();
+        var claims = JwtClaimsSet.builder()
+                .issuer("someone-else")
+                .issuedAt(now)
+                .expiresAt(now.plus(1, ChronoUnit.HOURS))
+                .build();
+
+        mvc.perform(get("/api/meetings").with(bearer(encode(appEncoder, claims))))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test
@@ -136,13 +179,18 @@ class AuthorizationTest {
         mvc.perform(get("/api-docs")).andExpect(status().isOk());
     }
 
-    static JwtClaimsSet claims(Instant issuedAt, Instant expiresAt, String issuer) {
+    /** Forged tokens name an existing user, so that only the flaw under test can get them rejected. */
+    private User savedUser() {
+        return users.save(new User(AuthTestSupport.uniqueLogin(), "hash"));
+    }
+
+    static JwtClaimsSet claims(Instant issuedAt, Instant expiresAt, String issuer, User user) {
         return JwtClaimsSet.builder()
                 .issuer(issuer)
                 .subject("intruder")
                 .issuedAt(issuedAt)
                 .expiresAt(expiresAt)
-                .claim("uid", "00000000-0000-0000-0000-000000000000")
+                .claim("uid", user.getId().toString())
                 .build();
     }
 

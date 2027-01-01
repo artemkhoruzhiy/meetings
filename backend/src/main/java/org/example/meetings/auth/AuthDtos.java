@@ -10,16 +10,12 @@ public final class AuthDtos {
 
     private AuthDtos() {}
 
-    /**
-     * The login is stripped of surrounding whitespace, so " bob " and "bob" are the same account. BCrypt ignores input
-     * beyond 72 bytes, so longer passwords are rejected rather than silently truncated.
-     */
+    /** The login is stripped of surrounding whitespace, so " bob " and "bob" are the same account. */
     public record RegisterRequest(
             @NotBlank(message = "Enter a login") @Size(max = 50, message = "Login must be at most 50 characters")
             String login,
 
-            @NotBlank(message = "Enter a password")
-            @Size(min = 8, max = 72, message = "Password must be 8 to 72 characters")
+            @NotBlank(message = "Enter a password") @NewPassword
             String password) {
 
         public RegisterRequest {

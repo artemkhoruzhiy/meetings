@@ -2,6 +2,8 @@ package org.example.meetings.auth;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
+import java.util.UUID;
+import org.example.meetings.AuthTestSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -42,5 +44,18 @@ class UserSchemaTest {
             assertThat(column.get("is_nullable")).isEqualTo("YES");
             assertThat((String) column.get("data_type")).isEqualToIgnoringCase("uuid");
         });
+    }
+
+    @Test
+    void usersHaveATokenVersionThatStartsAtZero() {
+        var id = UUID.randomUUID();
+        jdbc.update(
+                "insert into users (id, login, password_hash, created_at) values (?, ?, 'hash', current_timestamp)",
+                id,
+                AuthTestSupport.uniqueLogin());
+
+        var version = jdbc.queryForObject("select token_version from users where id = ?", Integer.class, id);
+
+        assertThat(version).isZero();
     }
 }
