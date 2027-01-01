@@ -1,6 +1,6 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { authKeys, type User } from './auth'
-import { api } from './client'
+import { api, apiFetch } from './client'
 
 // Mirrors ProfileDtos on the backend.
 export interface UpdateProfileRequest {
@@ -8,10 +8,64 @@ export interface UpdateProfileRequest {
   displayName: string
 }
 
+export const profileKeys = {
+  avatar: (avatarId: string | null) => ['profile', 'avatar', avatarId] as const,
+}
+
 export function useUpdateProfile() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (body: UpdateProfileRequest) => api<User>('/profile', { method: 'PUT', body: JSON.stringify(body) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.me }),
+  })
+}
+
+/**
+ * The signed-in user's avatar as a data URL, fetched with the token (an `<img>` can't send it). Undefined without an
+ * avatar and until it has loaded. An avatar is small, and unlike a blob URL a data URL needs no revoking.
+ *
+ * @param avatarId `User.avatarId`. Every avatar has its own, so a loaded one never goes stale.
+ */
+export function useAvatar(avatarId: string | null): string | undefined {
+  const { data } = useQuery({
+    queryKey: profileKeys.avatar(avatarId),
+    queryFn: async () => toDataUrl(await (await apiFetch('/profile/avatar')).blob()),
+    enabled: avatarId !== null,
+    staleTime: Infinity,
+    // Shows the replaced avatar until the new one has loaded, instead of flashing the initials.
+    placeholderData: keepPreviousData,
+  })
+  // Without this, the placeholder would bring a removed avatar back.
+  return avatarId === null ? undefined : data
+}
+
+function toDataUrl(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onload = () => resolve(reader.result as string)
+    reader.onerror = () => reject(reader.error)
+    reader.readAsDataURL(blob)
+  })
+}
+
+/** Takes the picture as a promise, so the mutation is already pending while the browser encodes it. */
+export function useUploadAvatar() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async (picture: Promise<Blob>) => {
+      const form = new FormData()
+      form.append('file', await picture, 'avatar.png')
+      // No Content-Type: the browser sets multipart/form-data with its boundary.
+      await apiFetch('/profile/avatar', { method: 'PUT', body: form })
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.me }),
+  })
+}
+
+export function useRemoveAvatar() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () => api<void>('/profile/avatar', { method: 'DELETE' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.me }),
   })
 }
