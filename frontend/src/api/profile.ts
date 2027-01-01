@@ -1,5 +1,5 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { authKeys, type TokenResponse, type User } from './auth'
+import { authKeys, type TimeFormat, type TokenResponse, type User } from './auth'
 import { api, apiFetch } from './client'
 import { getToken, setToken } from './token'
 
@@ -14,6 +14,13 @@ export interface ChangePasswordRequest {
   newPassword: string
 }
 
+/** Replaces both settings. */
+export interface UpdatePreferencesRequest {
+  /** IANA id; null means "Automatic". */
+  timeZone: string | null
+  timeFormat: TimeFormat
+}
+
 export const profileKeys = {
   avatar: (avatarId: string | null) => ['profile', 'avatar', avatarId] as const,
 }
@@ -22,6 +29,16 @@ export function useUpdateProfile() {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (body: UpdateProfileRequest) => api<User>('/profile', { method: 'PUT', body: JSON.stringify(body) }),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.me }),
+  })
+}
+
+/** Saves how the user sees and enters times. It stays pending until the whole app has the new settings. */
+export function useUpdatePreferences() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: UpdatePreferencesRequest) =>
+      api<User>('/profile/preferences', { method: 'PUT', body: JSON.stringify(body) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.me }),
   })
 }

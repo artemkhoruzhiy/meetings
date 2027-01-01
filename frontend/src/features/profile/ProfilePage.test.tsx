@@ -2,16 +2,11 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { setToken } from '@/api/token'
 import { inAnHour } from '@/test/token'
+import { testUser } from '@/test/user'
 import { ProfilePage } from './ProfilePage'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status })
-const user = {
-  id: 'u1',
-  login: 'alice',
-  displayName: null as string | null,
-  avatarId: null,
-  createdAt: '2026-01-01T00:00:00Z',
-}
+const user = testUser()
 
 /** Answers `/auth/me` with the current user and `PUT /profile` with `save`. */
 function stubApi(save: (displayName: string) => Response, current = user) {

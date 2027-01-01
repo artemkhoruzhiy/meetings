@@ -17,6 +17,7 @@ import { useUpdateProfile } from '@/api/profile'
 import { toFormErrors } from '@/lib/formErrors'
 import { AvatarEditor } from './AvatarEditor'
 import { PasswordForm } from './PasswordForm'
+import { TimeSettingsForm } from './TimeSettingsForm'
 
 export function ProfilePage() {
   const { data: user, error } = useCurrentUser()
@@ -34,6 +35,7 @@ export function ProfilePage() {
               <ProfileForm user={user} />
             </Card.Content>
           </Card>
+          <TimeSettingsForm user={user} />
           <PasswordForm login={user.login} />
         </>
       ) : error ? (
