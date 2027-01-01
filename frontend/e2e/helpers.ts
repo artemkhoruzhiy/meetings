@@ -48,6 +48,11 @@ export async function storeToken(page: Page, token: string, expiresAt: string) {
   )
 }
 
+/** The logged-in user's token, for API calls a test makes itself. The app must be open in the page. */
+export function storedToken(page: Page): Promise<string> {
+  return page.evaluate((key) => JSON.parse(localStorage.getItem(key)!).token, TOKEN_KEY)
+}
+
 /** Creates a meeting through the form on /meetings, starting at the first free slot. */
 export async function createMeeting(page: Page, title: string) {
   await page.goto('/meetings')
