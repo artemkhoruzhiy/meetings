@@ -8,12 +8,17 @@ export interface Credentials {
   password: string
 }
 
+export type TimeFormat = 'TWENTY_FOUR_HOUR' | 'TWELVE_HOUR'
+
 export interface User {
   id: string
   login: string
   displayName: string | null
   /** Changes whenever the avatar changes; null without one. */
   avatarId: string | null
+  /** IANA zone to show times in; null means "Automatic", the zone of the device. */
+  timeZone: string | null
+  timeFormat: TimeFormat
   createdAt: string
 }
 
