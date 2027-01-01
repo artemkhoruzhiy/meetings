@@ -17,13 +17,16 @@ const RENAMED: Record<string, string> = {
   'Pacific/Truk': 'Pacific/Chuuk',
 }
 
+/** The current name of a zone that the browser reports, such as the zone of the device. */
+export const currentId = (id: string) => RENAMED[id] ?? id
+
 /**
  * The ids of the time zones to choose from, in alphabetical order.
  *
  * @param stored the zone of the account. It is always among them, even if this browser lists it under another name.
  */
 export function timeZoneIds(stored: string | null): string[] {
-  const ids = new Set(Intl.supportedValuesOf('timeZone').map((id) => RENAMED[id] ?? id))
+  const ids = new Set(Intl.supportedValuesOf('timeZone').map(currentId))
   // Chromium leaves it out.
   ids.add('UTC')
   if (stored) ids.add(stored)

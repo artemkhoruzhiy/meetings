@@ -98,6 +98,8 @@ test('a zone and format chosen in the profile apply at once, and in another brow
   await page.getByText('12-hour (9:00 pm)').click()
   await saveTimeSettings(page)
 
+  // The pages load the user again when they open. Without that, only what the save has left can change the times.
+  await page.route('**/api/auth/me', (route) => route.abort())
   await page.getByRole('link', { name: 'Home' }).click()
   await expect(nextUp.getByText('Today, 9:00 pm – 10:30 pm')).toBeVisible()
   await page.getByRole('link', { name: 'Schedule' }).click()

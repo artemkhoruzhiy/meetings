@@ -33,13 +33,21 @@ export function useUpdateProfile() {
   })
 }
 
-/** Saves how the user sees and enters times. It stays pending until the whole app has the new settings. */
+/** Saves how the user sees and enters times. The whole app has the new settings as soon as it succeeds. */
 export function useUpdatePreferences() {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (body: UpdatePreferencesRequest) =>
-      api<User>('/profile/preferences', { method: 'PUT', body: JSON.stringify(body) }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.me }),
+    // Without a connection, fail at once. By default the form would stay locked until there is one.
+    networkMode: 'always',
+    mutationFn: async (body: UpdatePreferencesRequest) => {
+      const sentToken = getToken()
+      const saved = await api<User>('/profile/preferences', { method: 'PUT', body: JSON.stringify(body) })
+      // Doesn't wait for the refetch, which may fail. Not if the user has logged out meanwhile.
+      if (getToken() === sentToken) queryClient.setQueryData(authKeys.me, saved)
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: authKeys.me })
+    },
   })
 }
 

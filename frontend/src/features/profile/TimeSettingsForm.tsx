@@ -1,7 +1,6 @@
 import { useMemo, useState, type FormEvent } from 'react'
 import {
   Autocomplete,
-  Button,
   Card,
   Description,
   EmptyState,
@@ -13,14 +12,14 @@ import {
   RadioGroup,
   SearchField,
   Select,
-  Spinner,
   useFilter,
 } from '@heroui/react'
 import type { TimeFormat, User } from '@/api/auth'
 import { useUpdatePreferences, type UpdatePreferencesRequest } from '@/api/profile'
 import { toFormErrors } from '@/lib/formErrors'
 import { defaultTimeSettings } from '@/lib/timeSettings'
-import { timeZoneIds, timeZoneName } from './timeZones'
+import { SubmitRow } from './SubmitRow'
+import { currentId, timeZoneIds, timeZoneName } from './timeZones'
 
 /** Stands for a null `timeZone`, because an option needs a key. */
 const AUTOMATIC = 'automatic'
@@ -32,14 +31,14 @@ const TIME_FORMATS: { value: TimeFormat; label: string }[] = [
 
 export function TimeSettingsForm({ user }: { user: User }) {
   const update = useUpdatePreferences()
-  // Only what the user has changed here, so the rest follows the account if it changes elsewhere.
+  // Only what the user has changed here and not saved yet. The rest follows the account, which may change elsewhere.
   const [changes, setChanges] = useState<Partial<UpdatePreferencesRequest>>({})
   const { timeZone, timeFormat } = { timeZone: user.timeZone, timeFormat: user.timeFormat, ...changes }
   const errors = toFormErrors(update.error)
   const { contains } = useFilter({ sensitivity: 'base' })
   const zones = useMemo(
     () => [
-      { id: AUTOMATIC, name: `Automatic (${timeZoneName(defaultTimeSettings().timeZone)})` },
+      { id: AUTOMATIC, name: `Automatic (${timeZoneName(currentId(defaultTimeSettings().timeZone))})` },
       ...timeZoneIds(user.timeZone).map((id) => ({ id, name: timeZoneName(id) })),
     ],
     [user.timeZone],
@@ -52,7 +51,7 @@ export function TimeSettingsForm({ user }: { user: User }) {
 
   function onSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
-    update.mutate({ timeZone, timeFormat })
+    update.mutate({ timeZone, timeFormat }, { onSuccess: () => setChanges({}) })
   }
 
   return (
@@ -90,10 +89,10 @@ export function TimeSettingsForm({ user }: { user: User }) {
             <Select.Popover className="flex flex-col overflow-hidden">
               <Autocomplete.Filter filter={contains}>
                 <SearchField autoFocus aria-label="Search time zones" variant="secondary" className="shrink-0 p-2 pb-1">
-                  <SearchField.Group className="h-11 sm:h-10">
+                  <SearchField.Group className="h-12 sm:h-10">
                     <SearchField.SearchIcon />
                     <SearchField.Input placeholder="City or region" />
-                    <SearchField.ClearButton />
+                    <SearchField.ClearButton className="me-0 size-11 sm:me-1 sm:size-8" />
                   </SearchField.Group>
                 </SearchField>
                 {/* `items`, so the 420 options are built once and not on every render of the form. */}
@@ -133,25 +132,13 @@ export function TimeSettingsForm({ user }: { user: User }) {
             <FieldError />
           </RadioGroup>
 
-          {errors.form && (
-            <p role="alert" className="text-sm text-danger">
-              {errors.form}
-            </p>
-          )}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Button type="submit" className="min-h-11 w-full sm:w-auto" isPending={update.isPending}>
-              {({ isPending }) => (
-                <>
-                  {isPending && <Spinner color="current" size="sm" />}
-                  {isPending ? 'Saving…' : 'Save time settings'}
-                </>
-              )}
-            </Button>
-            {/* Always mounted, so screen readers announce the message when it appears. */}
-            <p role="status" className="text-sm text-muted">
-              {update.isSuccess && 'Time settings saved.'}
-            </p>
-          </div>
+          <SubmitRow
+            error={errors.form}
+            isPending={update.isPending}
+            label="Save time settings"
+            pendingLabel="Saving…"
+            success={update.isSuccess && 'Time settings saved.'}
+          />
         </Form>
       </Card.Content>
     </Card>
