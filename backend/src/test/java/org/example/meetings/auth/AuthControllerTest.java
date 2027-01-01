@@ -93,6 +93,17 @@ class AuthControllerTest {
             register(uniqueLogin(), "short").andExpect(status().isBadRequest());
         }
 
+        /** BCrypt takes 72 bytes, and these 40 characters are 80. */
+        @Test
+        void rejectsPasswordTooLongForBCryptWithAFieldError() throws Exception {
+            register(uniqueLogin(), "ж".repeat(40))
+                    .andExpect(status().isBadRequest())
+                    .andExpect(
+                            jsonPath("$.errors.password")
+                                    .value(
+                                            "Password is too long. Accented and non-Latin letters count as more than one character"));
+        }
+
         @Test
         void reportsEachInvalidFieldByName() throws Exception {
             register("  ", "short")

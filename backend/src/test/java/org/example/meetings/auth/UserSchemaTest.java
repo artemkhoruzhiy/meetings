@@ -3,6 +3,7 @@ package org.example.meetings.auth;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import java.util.UUID;
+import org.example.meetings.AuthTestSupport;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -51,7 +52,7 @@ class UserSchemaTest {
         jdbc.update(
                 "insert into users (id, login, password_hash, created_at) values (?, ?, 'hash', current_timestamp)",
                 id,
-                "user-" + id.toString().substring(0, 8));
+                AuthTestSupport.uniqueLogin());
 
         var version = jdbc.queryForObject("select token_version from users where id = ?", Integer.class, id);
 

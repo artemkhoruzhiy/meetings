@@ -14,7 +14,6 @@ import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.UUID;
 import javax.crypto.spec.SecretKeySpec;
 import org.example.meetings.AuthTestSupport;
 import org.junit.jupiter.api.Test;
@@ -110,7 +109,7 @@ class AuthorizationTest {
         var foreignEncoder = NimbusJwtEncoder.withSecretKey(foreignKey).build();
         var now = Instant.now();
 
-        var token = encode(foreignEncoder, claims(now, now.plus(1, ChronoUnit.HOURS), jwt.issuer()));
+        var token = encode(foreignEncoder, claims(now, now.plus(1, ChronoUnit.HOURS), jwt.issuer(), savedUser()));
 
         mvc.perform(get("/api/meetings").with(bearer(token))).andExpect(status().isUnauthorized());
     }
@@ -119,7 +118,7 @@ class AuthorizationTest {
     void rejectsExpiredToken() throws Exception {
         // Further in the past than the validator's 60-second clock skew allowance.
         var issued = Instant.now().minus(2, ChronoUnit.HOURS);
-        var token = encode(appEncoder, claims(issued, issued.plus(1, ChronoUnit.HOURS), jwt.issuer()));
+        var token = encode(appEncoder, claims(issued, issued.plus(1, ChronoUnit.HOURS), jwt.issuer(), savedUser()));
 
         mvc.perform(get("/api/meetings").with(bearer(token)))
                 .andExpect(status().isUnauthorized())
@@ -129,7 +128,7 @@ class AuthorizationTest {
     @Test
     void rejectsTokenFromAnotherIssuer() throws Exception {
         var now = Instant.now();
-        var token = encode(appEncoder, claims(now, now.plus(1, ChronoUnit.HOURS), "someone-else"));
+        var token = encode(appEncoder, claims(now, now.plus(1, ChronoUnit.HOURS), "someone-else", savedUser()));
 
         mvc.perform(get("/api/meetings").with(bearer(token))).andExpect(status().isUnauthorized());
     }
@@ -137,9 +136,9 @@ class AuthorizationTest {
     /** Tokens issued before versions existed have no claim. They keep working until the first password change. */
     @Test
     void tokenWithoutAVersionCountsAsTheInitialOne() throws Exception {
-        var user = users.save(new User(AuthTestSupport.uniqueLogin(), "hash"));
+        var user = savedUser();
         var now = Instant.now();
-        var token = encode(appEncoder, claims(now, now.plus(1, ChronoUnit.HOURS), jwt.issuer(), user.getId()));
+        var token = encode(appEncoder, claims(now, now.plus(1, ChronoUnit.HOURS), jwt.issuer(), user));
 
         mvc.perform(get("/api/auth/me").with(bearer(token))).andExpect(status().isOk());
 
@@ -154,7 +153,8 @@ class AuthorizationTest {
     @Test
     void rejectsTokenOfAUserThatDoesNotExist() throws Exception {
         var now = Instant.now();
-        var token = encode(appEncoder, claims(now, now.plus(1, ChronoUnit.HOURS), jwt.issuer()));
+        var neverSaved = new User("nobody", "hash");
+        var token = encode(appEncoder, claims(now, now.plus(1, ChronoUnit.HOURS), jwt.issuer(), neverSaved));
 
         mvc.perform(get("/api/meetings").with(bearer(token))).andExpect(status().isUnauthorized());
     }
@@ -179,17 +179,18 @@ class AuthorizationTest {
         mvc.perform(get("/api-docs")).andExpect(status().isOk());
     }
 
-    static JwtClaimsSet claims(Instant issuedAt, Instant expiresAt, String issuer) {
-        return claims(issuedAt, expiresAt, issuer, UUID.fromString("00000000-0000-0000-0000-000000000000"));
+    /** Forged tokens name an existing user, so that only the flaw under test can get them rejected. */
+    private User savedUser() {
+        return users.save(new User(AuthTestSupport.uniqueLogin(), "hash"));
     }
 
-    static JwtClaimsSet claims(Instant issuedAt, Instant expiresAt, String issuer, UUID userId) {
+    static JwtClaimsSet claims(Instant issuedAt, Instant expiresAt, String issuer, User user) {
         return JwtClaimsSet.builder()
                 .issuer(issuer)
                 .subject("intruder")
                 .issuedAt(issuedAt)
                 .expiresAt(expiresAt)
-                .claim("uid", userId.toString())
+                .claim("uid", user.getId().toString())
                 .build();
     }
 

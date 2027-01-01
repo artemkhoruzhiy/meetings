@@ -172,6 +172,17 @@ class PasswordChangeTest {
         logIn(PASSWORD).andExpect(status().isOk());
     }
 
+    /** BCrypt reads only 72 bytes, so the same password with something after them passes as the current one. */
+    @Test
+    void comparesTheNewPasswordWithTheStoredOneNotTheTypedOne() throws Exception {
+        var longest = "x".repeat(72);
+        token = changedToken(PASSWORD, longest);
+
+        change(longest + "y", longest)
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.errors.newPassword").value("New password must differ from the current one"));
+    }
+
     @Test
     void namesEachMissingField() throws Exception {
         send("{}")

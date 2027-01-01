@@ -35,7 +35,7 @@ Code is in `org.example.meetings`, organised by feature:
 
 ## Auth
 
-Spring Security runs as a stateless OAuth2 resource server (`spring-boot-starter-security` + `spring-boot-starter-oauth2-resource-server`). The app issues its own HS256 JWTs on login and validates them on every request, checking the signature, expiry, issuer and token version, with no external identity provider. CSRF, sessions, form login and HTTP Basic are off.
+Spring Security runs as a stateless OAuth2 resource server (`spring-boot-starter-security` + `spring-boot-starter-oauth2-resource-server`). The app issues its own HS256 JWTs on login and after a password change, and validates them on every request, checking the signature, expiry, issuer and token version, with no external identity provider. CSRF, sessions, form login and HTTP Basic are off.
 
 - **Public routes** are listed in `SecurityConfig.securityFilterChain`; everything else requires a valid token. When adding a public endpoint, add it there and cover it in `AuthorizationTest`.
 - **Current user.** In a controller, take `@AuthenticationPrincipal Jwt jwt` and pass `CurrentUser.id(jwt)` (the `uid` claim) to the service. The `sub` claim is the login.
@@ -44,7 +44,7 @@ Spring Security runs as a stateless OAuth2 resource server (`spring-boot-starter
 - **Password change.** `ProfileService.changePassword` locks the user row (`findByIdForUpdate`), so two simultaneous changes can't both pass the check of the current password. It returns a token with the new version for the caller.
 - **401s.** Errors raised in the filter chain never reach `GlobalExceptionHandler`. `ProblemDetailAuthenticationEntryPoint` writes their problem-details body and the `WWW-Authenticate: Bearer` header, with fixed messages that don't leak why a token was rejected.
 
-Passwords are 8 to 72 characters, because BCrypt takes at most 72 bytes. A password within 72 characters can still be longer than that in UTF-8 (e.g. 40 Cyrillic letters), and then `PasswordEncoder.encode` throws an `IllegalArgumentException`. The password change checks the bytes first and answers with a field error; registration doesn't, so there it is a 400 without `errors`. The signing key comes from `JWT_SECRET`, must be at least 32 bytes, and is checked at startup.
+Passwords are 8 to 72 characters, and at most 72 bytes in UTF-8 (40 Cyrillic letters are 80), because BCrypt refuses to encode more. Put the `@NewPassword` constraint from `auth/` on every request field where a user chooses a password. The signing key comes from `JWT_SECRET`, must be at least 32 bytes, and is checked at startup.
 
 When adding a feature, copy the `meeting/` layout instead of creating layer-wide packages (`controllers/`, `services/`).
 
@@ -53,7 +53,7 @@ When adding a feature, copy the `meeting/` layout instead of creating layer-wide
 - **DTO boundary.** Controllers accept and return only DTO records. Services map entities to DTOs (`MeetingResponse.from(entity)`). Entities never reach the web layer, and `spring.jpa.open-in-view` is off, so lazy loading outside a transaction fails.
 - **Transactions.** Services are `@Transactional(readOnly = true)` at class level. Write methods are annotated `@Transactional`.
 - **Entities.** Each entity has a protected no-arg constructor for JPA and a public constructor that enforces invariants (e.g. the end must be after the start). IDs are app-generated `UUID`s and timestamps are `Instant`. There are no public setters; add intention-revealing methods instead.
-- **Validation.** Shape checks use Bean Validation annotations on the request records, with `@Valid` in the controller. Give each annotation a user-facing `message` (e.g. `@NotBlank(message = "Enter a login")`): `GlobalExceptionHandler` returns a 400 whose `errors` property maps each invalid field to its first message, and the frontend shows it under that field. Business rules are enforced in entities and services and throw `IllegalArgumentException`, which the handler turns into a 400.
+- **Validation.** Shape checks use Bean Validation annotations on the request records, with `@Valid` in the controller. Give each annotation a user-facing `message` (e.g. `@NotBlank(message = "Enter a login")`): `GlobalExceptionHandler` returns a 400 whose `errors` property maps each invalid field to its first message, and the frontend shows it under that field. Business rules are enforced in entities and services and throw `IllegalArgumentException`, or `InvalidFieldException` when the message belongs under one request field. The handler turns both into a 400.
 - **Errors.** Throw `NotFoundException` (404), `ConflictException` (409), `UnauthorizedException` (401), `UnsupportedFileTypeException` (415), `ContentTooLargeException` (413, for an endpoint's own limit), `InvalidFieldException` (400 with the message in `errors` under the request field's name, for a field only the service can judge) or `IllegalArgumentException` (400). For new error types, add a handler in `GlobalExceptionHandler` that returns a `ProblemDetail`. Don't build error bodies in controllers.
 - **Dependency injection.** Use constructor injection only, with no `@Autowired` on fields (tests excepted).
 - **POST** endpoints return `201` with a `Location` header (see `MeetingController.create`). The exception is `/api/auth/register`, which has no user resource to point to.
