@@ -3,20 +3,19 @@ import { Alert, Card, Skeleton } from '@heroui/react'
 import { buttonVariants } from '@heroui/styles'
 import { useCurrentUser, userName } from '@/api/auth'
 import { useMeetings, type Meeting } from '@/api/meetings'
-import { daysFromToday, lastDay } from '@/features/meetings/formatMeetingTime'
+import { lastDay, relativeDay } from '@/features/meetings/formatMeetingTime'
 import { upcomingMeetings } from '@/features/meetings/upcoming'
 import { formatDate, formatTime, useTimeSettings, type TimeSettings } from '@/lib/timeSettings'
 import { useNow } from '@/lib/useNow'
 
 const PREVIEW_SIZE = 3
 
-/** "Today", "Tomorrow" or a short date, in the chosen time zone. */
+/** "Today", "Tomorrow", "Yesterday" or a short date, in the chosen time zone. */
 function dayLabel(date: Date, now: number, settings: TimeSettings): string {
-  const days = daysFromToday(date, new Date(now), settings)
-  if (days === 0) return 'Today'
-  if (days === 1) return 'Tomorrow'
-  if (days === -1) return 'Yesterday'
-  return formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' }, settings)
+  return (
+    relativeDay(date, new Date(now), settings) ??
+    formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' }, settings)
+  )
 }
 
 export function HomePage() {
@@ -53,7 +52,7 @@ export function HomePage() {
         <Alert status="danger">
           <Alert.Indicator />
           <Alert.Content>
-            <Alert.Title>Couldn't load your meetings</Alert.Title>
+            <Alert.Title>Couldn't load your {meetingsError ? 'meetings' : 'time settings'}</Alert.Title>
             <Alert.Description>{error.message}</Alert.Description>
           </Alert.Content>
         </Alert>

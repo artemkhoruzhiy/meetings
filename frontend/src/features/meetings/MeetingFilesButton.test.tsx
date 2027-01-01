@@ -345,3 +345,19 @@ test('shows upload times in the zone and format of the account', async () => {
 
   expect(await within(dialog).findByText('15 Jan 2030, 9:00 pm')).toBeInTheDocument()
 })
+
+test('shows an error instead of loading forever when the time settings fail to load', async () => {
+  setToken('a.b.c', inAnHour())
+  serverFiles = [stored('f1', 'agenda.pdf')]
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith('/auth/me')
+      ? Response.json({ detail: 'Database is down' }, { status: 500 })
+      : Response.json(serverFiles),
+  )
+  renderButton()
+
+  const dialog = await openDialog()
+
+  expect(await within(dialog).findByText('Database is down')).toBeInTheDocument()
+  expect(within(dialog).queryByLabelText('Loading files')).not.toBeInTheDocument()
+})

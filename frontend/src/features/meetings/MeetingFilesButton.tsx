@@ -165,22 +165,18 @@ function UploadList({ uploads, onDismiss }: { uploads: FileUpload[]; onDismiss: 
 }
 
 function FileList({ meetingId }: { meetingId: string }) {
-  const { data: files, isPending, error } = useMeetingFiles(meetingId, { poll: true })
+  const { data: files, error: filesError } = useMeetingFiles(meetingId, { poll: true })
+  const { settings, error: settingsError } = useTimeSettings()
+  const error = filesError ?? settingsError
   const download = useDownloadMeetingFile(meetingId)
   const remove = useDeleteMeetingFile(meetingId)
-  const { settings } = useTimeSettings()
 
   return (
     <section aria-labelledby={`files-${meetingId}`} className="space-y-2">
       <h3 id={`files-${meetingId}`} className="text-sm font-semibold text-foreground">
         Uploaded files
       </h3>
-      {isPending || !settings ? (
-        <div className="space-y-2" aria-label="Loading files">
-          <Skeleton className="h-4 w-3/5 rounded-lg" />
-          <Skeleton className="h-4 w-2/5 rounded-lg" />
-        </div>
-      ) : error ? (
+      {error ? (
         <Alert status="danger">
           <Alert.Indicator />
           <Alert.Content>
@@ -188,6 +184,11 @@ function FileList({ meetingId }: { meetingId: string }) {
             <Alert.Description>{error.message}</Alert.Description>
           </Alert.Content>
         </Alert>
+      ) : !files || !settings ? (
+        <div className="space-y-2" aria-label="Loading files">
+          <Skeleton className="h-4 w-3/5 rounded-lg" />
+          <Skeleton className="h-4 w-2/5 rounded-lg" />
+        </div>
       ) : files.length === 0 ? (
         <p className="text-sm text-muted">No files yet.</p>
       ) : (

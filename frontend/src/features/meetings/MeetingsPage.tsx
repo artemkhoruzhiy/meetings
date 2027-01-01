@@ -32,7 +32,7 @@ export function MeetingsPage() {
           <Alert status="danger">
             <Alert.Indicator />
             <Alert.Content>
-              <Alert.Title>Couldn't load your meetings</Alert.Title>
+              <Alert.Title>Couldn't load your {meetingsError ? 'meetings' : 'time settings'}</Alert.Title>
               <Alert.Description>{error.message}</Alert.Description>
             </Alert.Content>
           </Alert>

@@ -299,7 +299,8 @@ describe('time settings of the account', () => {
   test('an error replaces the meetings and the form when the settings fail to load', async () => {
     renderPage(async () => Response.json({ detail: 'Database is down' }, { status: 500 }))
 
-    expect(await screen.findByText('Database is down')).toBeInTheDocument()
+    expect(await screen.findByText("Couldn't load your time settings")).toBeInTheDocument()
+    expect(screen.getByText('Database is down')).toBeInTheDocument()
     expect(screen.queryByText('Review')).not.toBeInTheDocument()
     expect(screen.queryByRole('heading', { name: 'New meeting' })).not.toBeInTheDocument()
   })

@@ -5,6 +5,7 @@ import { Layout } from '@/app/Layout'
 import { RequireAuth } from '@/app/RequireAuth'
 import { getToken, setToken } from '@/api/token'
 import type { Meeting } from '@/api/meetings'
+import { inAnHour } from '@/test/token'
 import { testUser } from '@/test/user'
 import { HomePage } from './HomePage'
 import { upcomingMeetings } from '@/features/meetings/upcoming'
@@ -159,7 +160,7 @@ describe('time settings of the account', () => {
   // 01:05 on 16 January in Tokyo, and still 15 January in UTC and to the west of it.
   beforeEach(() => {
     vi.useFakeTimers({ now: new Date('2030-01-15T16:05:00Z'), toFake: ['Date'] })
-    setToken('a.b.c', new Date(Date.now() + hour).toISOString())
+    setToken('a.b.c', inAnHour())
   })
   afterEach(() => vi.useRealTimers())
 
@@ -217,7 +218,8 @@ describe('time settings of the account', () => {
     )
     renderHome()
 
-    expect(await screen.findByText('Database is down')).toBeInTheDocument()
+    expect(await screen.findByText("Couldn't load your time settings")).toBeInTheDocument()
+    expect(screen.getByText('Database is down')).toBeInTheDocument()
     expect(screen.queryByText('Meeting a')).not.toBeInTheDocument()
   })
 })

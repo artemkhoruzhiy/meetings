@@ -17,6 +17,17 @@ export function daysFromToday(date: Date, now: Date, settings: TimeSettings = de
   return Math.round((startOfDay(date, settings).getTime() - startOfDay(now, settings).getTime()) / 86_400_000)
 }
 
+const RELATIVE_DAYS = new Map([
+  [-1, 'Yesterday'],
+  [0, 'Today'],
+  [1, 'Tomorrow'],
+])
+
+/** "Today", "Tomorrow" or "Yesterday" in the chosen zone; undefined for any other day. */
+export function relativeDay(date: Date, now: Date, settings: TimeSettings): string | undefined {
+  return RELATIVE_DAYS.get(daysFromToday(date, now, settings))
+}
+
 export interface DayGroup {
   /** The instant at which the day the meetings start on begins in the chosen zone. */
   day: Date
@@ -49,15 +60,7 @@ export function dayHeading(
   now: Date,
   settings: TimeSettings = defaultTimeSettings(),
 ): { title: string; date: string } {
-  const days = daysFromToday(day, now, settings)
-  const title =
-    days === 0
-      ? 'Today'
-      : days === 1
-        ? 'Tomorrow'
-        : days === -1
-          ? 'Yesterday'
-          : formatDate(day, { weekday: 'long' }, settings)
+  const title = relativeDay(day, now, settings) ?? formatDate(day, { weekday: 'long' }, settings)
   const thisYear = calendarDay(day, settings).year === calendarDay(now, settings).year
   const date = formatDate(day, { day: 'numeric', month: 'long', year: thisYear ? undefined : 'numeric' }, settings)
   return { title, date }
