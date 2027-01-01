@@ -1,16 +1,32 @@
 {
-  "active": false,
-  "maxIterations": 10,
+  "active": true,
+  "maxIterations": 50,
   "maxTurns": 500,
   "prompt": "Прочитай .claude/ralph.md и следуй правилам оттуда. Возьми следующую открытую Issue из milestone '{milestone}' и реализуй его в '{branch}'",
   "phases": [
     {
-      "milestone": "Фаза 3: Frontend — Profile Pages",
+      "milestone": "Phase 4: Avatar with crop (UI)",
+      "branch": "feature/phase-4"
+    },
+    {
+      "milestone": "Phase 5: Password change and session revocation (API)",
+      "branch": "feature/phase-5"
+    },
+    {
+      "milestone": "Phase 6: Password form (UI)",
+      "branch": "feature/phase-6"
+    },
+    {
+      "milestone": "Phase 7: Time settings (API)",
       "branch": "feature/phase-7"
     },
     {
-      "milestone": "Фаза 4: Frontend — Header Integration",
+      "milestone": "Phase 8: Show and enter times in the stored settings (UI)",
       "branch": "feature/phase-8"
+    },
+    {
+      "milestone": "Phase 9: Time settings on the profile page (UI)",
+      "branch": "feature/phase-9"
     }
   ]
 }
