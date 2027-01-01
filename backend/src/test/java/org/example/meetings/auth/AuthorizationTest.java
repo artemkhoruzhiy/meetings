@@ -14,6 +14,7 @@ import com.jayway.jsonpath.JsonPath;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
+import java.util.UUID;
 import javax.crypto.spec.SecretKeySpec;
 import org.example.meetings.AuthTestSupport;
 import org.junit.jupiter.api.Test;
@@ -45,6 +46,9 @@ class AuthorizationTest {
 
     @Autowired
     JwtProperties jwt;
+
+    @Autowired
+    UserRepository users;
 
     @Test
     void protectedEndpointRequiresToken() throws Exception {
@@ -130,6 +134,45 @@ class AuthorizationTest {
         mvc.perform(get("/api/meetings").with(bearer(token))).andExpect(status().isUnauthorized());
     }
 
+    /** Tokens issued before versions existed have no claim. They keep working until the first password change. */
+    @Test
+    void tokenWithoutAVersionCountsAsTheInitialOne() throws Exception {
+        var user = users.save(new User(AuthTestSupport.uniqueLogin(), "hash"));
+        var now = Instant.now();
+        var token = encode(appEncoder, claims(now, now.plus(1, ChronoUnit.HOURS), jwt.issuer(), user.getId()));
+
+        mvc.perform(get("/api/auth/me").with(bearer(token))).andExpect(status().isOk());
+
+        user.changePassword("another-hash");
+        users.save(user);
+
+        mvc.perform(get("/api/auth/me").with(bearer(token)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.detail").value("Invalid or expired bearer token"));
+    }
+
+    @Test
+    void rejectsTokenOfAUserThatDoesNotExist() throws Exception {
+        var now = Instant.now();
+        var token = encode(appEncoder, claims(now, now.plus(1, ChronoUnit.HOURS), jwt.issuer()));
+
+        mvc.perform(get("/api/meetings").with(bearer(token))).andExpect(status().isUnauthorized());
+    }
+
+    /** Another app may share the key without using our claims. That is a 401, not a failure to read the claim. */
+    @Test
+    void rejectsTokenFromAnotherIssuerWithoutAUserId() throws Exception {
+        var now = Instant.now();
+        var claims = JwtClaimsSet.builder()
+                .issuer("someone-else")
+                .issuedAt(now)
+                .expiresAt(now.plus(1, ChronoUnit.HOURS))
+                .build();
+
+        mvc.perform(get("/api/meetings").with(bearer(encode(appEncoder, claims))))
+                .andExpect(status().isUnauthorized());
+    }
+
     @Test
     void publicEndpointsNeedNoToken() throws Exception {
         mvc.perform(get("/actuator/health")).andExpect(status().isOk());
@@ -137,12 +180,16 @@ class AuthorizationTest {
     }
 
     static JwtClaimsSet claims(Instant issuedAt, Instant expiresAt, String issuer) {
+        return claims(issuedAt, expiresAt, issuer, UUID.fromString("00000000-0000-0000-0000-000000000000"));
+    }
+
+    static JwtClaimsSet claims(Instant issuedAt, Instant expiresAt, String issuer, UUID userId) {
         return JwtClaimsSet.builder()
                 .issuer(issuer)
                 .subject("intruder")
                 .issuedAt(issuedAt)
                 .expiresAt(expiresAt)
-                .claim("uid", "00000000-0000-0000-0000-000000000000")
+                .claim("uid", userId.toString())
                 .build();
     }
 

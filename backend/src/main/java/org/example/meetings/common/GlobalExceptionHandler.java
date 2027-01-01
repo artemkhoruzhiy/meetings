@@ -43,11 +43,15 @@ public class GlobalExceptionHandler {
      */
     @ExceptionHandler(MethodArgumentNotValidException.class)
     ProblemDetail handleInvalidBody(MethodArgumentNotValidException ex) {
-        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Some fields are invalid");
         Map<String, String> errors = new LinkedHashMap<>();
         ex.getBindingResult().getFieldErrors().forEach(e -> errors.putIfAbsent(e.getField(), e.getDefaultMessage()));
-        problem.setProperty("errors", errors);
-        return problem;
+        return invalidFields(errors);
+    }
+
+    /** A field refused by a service. The body is the same as for a Bean Validation failure. */
+    @ExceptionHandler(InvalidFieldException.class)
+    ProblemDetail handleInvalidField(InvalidFieldException ex) {
+        return invalidFields(Map.of(ex.getField(), ex.getMessage()));
     }
 
     /** A multipart upload without its {@code file} part. */
@@ -80,6 +84,12 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(IllegalArgumentException.class)
     ProblemDetail handleBadRequest(IllegalArgumentException ex) {
         return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, ex.getMessage());
+    }
+
+    private static ProblemDetail invalidFields(Map<String, String> errors) {
+        var problem = ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, "Some fields are invalid");
+        problem.setProperty("errors", errors);
+        return problem;
     }
 
     private static String readable(DataSize size) {
