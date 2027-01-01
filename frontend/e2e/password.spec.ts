@@ -1,9 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
-import { PASSWORD, registerThroughUi, storedToken, submitLoginForm } from './helpers.ts'
+import { loginAsNewUser, PASSWORD, registerThroughUi, storedToken, submitLoginForm } from './helpers.ts'
 
 const NEW_PASSWORD = 'battery-staple-horse'
-
-// These tests register through the form: loginAsNewUser would put its token, by then revoked, back on every page load.
 
 const currentField = (page: Page) => page.getByLabel(/^Current password/)
 const newField = (page: Page) => page.getByLabel(/^New password/)
@@ -19,6 +17,7 @@ const submit = (page: Page) => page.getByRole('button', { name: 'Change password
 
 test.describe('password change', () => {
   test('keeps this browser logged in and logs out the other one', async ({ page, browser }) => {
+    // Through the form: loginAsNewUser would put its token, by then revoked, back on every page load.
     const login = await registerThroughUi(page)
     const otherContext = await browser.newContext()
     const other = await otherContext.newPage()
@@ -34,11 +33,11 @@ test.describe('password change', () => {
     await expect(page.getByText('Password changed.')).toBeVisible()
     for (const field of [currentField(page), newField(page), repeatField(page)]) await expect(field).toHaveValue('')
 
-    // This browser keeps working, also after a reload.
+    // This browser keeps working. After the reload nothing is cached, so both texts come from authorised responses.
     await page.getByRole('link', { name: 'Schedule' }).click()
-    await expect(page.getByRole('heading', { name: 'New meeting' })).toBeVisible()
     await page.reload()
-    await expect(page.getByRole('heading', { name: 'New meeting' })).toBeVisible()
+    await expect(page.getByText('No upcoming meetings. Use the form to schedule one.')).toBeVisible()
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: login })).toBeVisible()
 
     // The other one is sent to the login page by its next request, and a copy of the old token is worthless.
     await other.getByRole('link', { name: 'Schedule' }).click()
@@ -54,7 +53,7 @@ test.describe('password change', () => {
   })
 
   test('a wrong current password is reported under its field and changes nothing', async ({ page }) => {
-    await registerThroughUi(page)
+    await loginAsNewUser(page)
     await page.goto('/profile')
 
     await fillPasswords(page, 'not-the-password', NEW_PASSWORD)
@@ -70,7 +69,7 @@ test.describe('password change', () => {
   })
 
   test('a new password that breaks a rule is reported under its field', async ({ page }) => {
-    await registerThroughUi(page)
+    await loginAsNewUser(page)
     await page.goto('/profile')
 
     await fillPasswords(page, PASSWORD, 'short')
@@ -93,7 +92,7 @@ test.describe('password change', () => {
 
   test('the form fits a narrow screen', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 800 })
-    await registerThroughUi(page)
+    await loginAsNewUser(page)
     await page.goto('/profile')
     await submit(page)
 

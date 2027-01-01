@@ -1,7 +1,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { authKeys, type TokenResponse, type User } from './auth'
 import { api, apiFetch } from './client'
-import { setToken } from './token'
+import { getToken, setToken } from './token'
 
 // Mirrors ProfileDtos on the backend.
 export interface UpdateProfileRequest {
@@ -32,9 +32,14 @@ export function useUpdateProfile() {
  */
 export function useChangePassword() {
   return useMutation({
-    mutationFn: (body: ChangePasswordRequest) =>
-      api<TokenResponse>('/profile/password', { method: 'PUT', body: JSON.stringify(body) }),
-    onSuccess: ({ token, expiresAt }) => setToken(token, expiresAt),
+    // Without a connection, fail at once. By default the password would change later, with nobody there to see it.
+    networkMode: 'always',
+    mutationFn: async (body: ChangePasswordRequest) => {
+      const sentToken = getToken()
+      const renewed = await api<TokenResponse>('/profile/password', { method: 'PUT', body: JSON.stringify(body) })
+      // Not if the user has logged out meanwhile: the new token would log them back in, or replace the next user's.
+      if (getToken() === sentToken) setToken(renewed.token, renewed.expiresAt)
+    },
   })
 }
 

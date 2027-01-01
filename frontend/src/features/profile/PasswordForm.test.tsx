@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { getToken, setToken } from '@/api/token'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { clearToken, getToken, setToken } from '@/api/token'
 import { inAnHour } from '@/test/token'
 import { PasswordForm } from './PasswordForm'
 
@@ -67,6 +67,56 @@ test('changes the password, stores the returned token and clears the fields', as
   for (const field of [currentField(), newField(), repeatField()]) {
     expect(field).toHaveValue('')
     expect(field).not.toHaveAttribute('aria-invalid')
+  }
+})
+
+test.each([
+  ['logged out', clearToken, null],
+  ['logged in as somebody else', () => setToken('other.token.value', inAnHour()), 'other.token.value'],
+])('ignores the returned token when the user has %s meanwhile', async (_, meanwhile, expected) => {
+  let respond!: (response: Response) => void
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(() => new Promise<Response>((resolve) => (respond = resolve))),
+  )
+  renderForm()
+  fillAll('correct-horse-battery', 'battery-staple-horse')
+  submit()
+  expect(await screen.findByText('Changing…')).toBeInTheDocument()
+
+  meanwhile()
+  respond(renewed())
+
+  expect(await screen.findByText('Password changed.')).toBeInTheDocument()
+  expect(getToken()).toBe(expected)
+})
+
+test.each([
+  ['types again', () => fireEvent.input(currentField(), { target: { value: 'b' } })],
+  ['submits the cleared form', submit],
+])('takes the success message away when the user %s', async (_, next) => {
+  stubFetch(renewed())
+  renderForm()
+  fillAll('correct-horse-battery', 'battery-staple-horse')
+  submit()
+  expect(await screen.findByText('Password changed.')).toBeInTheDocument()
+
+  next()
+
+  await waitFor(() => expect(screen.queryByText('Password changed.')).not.toBeInTheDocument())
+})
+
+test('fails at once without a connection, instead of changing the password later', async () => {
+  vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new TypeError('Failed to fetch')))
+  onlineManager.setOnline(false)
+  try {
+    renderForm()
+    fillAll('correct-horse-battery', 'battery-staple-horse')
+    submit()
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the server')
+  } finally {
+    onlineManager.setOnline(true)
   }
 })
 

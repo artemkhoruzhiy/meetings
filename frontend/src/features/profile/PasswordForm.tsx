@@ -26,16 +26,26 @@ export function PasswordForm({ login }: { login: string }) {
     )
   }
 
+  /** Takes the success message away once the user goes on, so it never stands next to a new error. */
+  function clearSuccess() {
+    if (change.isSuccess) change.reset()
+  }
+
   return (
-    <Card aria-labelledby="change-password-heading">
+    <Card>
       <Card.Header className="gap-1">
         <h2 id="change-password-heading" className="text-lg font-semibold">
           Change password
         </h2>
         <Card.Description>You stay logged in here. Everywhere else you will have to log in again.</Card.Description>
       </Card.Header>
-      <Card.Content>
-        <Form className="flex flex-col gap-4" validationErrors={errors.fields} onSubmit={onSubmit}>
+      <Card.Content onInput={clearSuccess} onInvalid={clearSuccess}>
+        <Form
+          aria-labelledby="change-password-heading"
+          className="flex flex-col gap-4"
+          validationErrors={errors.fields}
+          onSubmit={onSubmit}
+        >
           {/* Tells password managers which saved login to update. */}
           <input hidden readOnly autoComplete="username" value={login} />
           <PasswordField

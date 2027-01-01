@@ -1,5 +1,6 @@
 // The limits of a password a user chooses. They mirror NewPassword on the backend, so change both together. The
-// backend also allows at most 72 bytes, which only a long password with non-Latin letters exceeds; it reports that one.
+// backend also allows at most 72 bytes, which a long password with accented or non-Latin letters can exceed within 72
+// characters. That one is left to the backend's message.
 export const MIN_PASSWORD = 8
 export const MAX_PASSWORD = 72
 
