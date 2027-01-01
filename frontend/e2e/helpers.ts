@@ -30,14 +30,36 @@ export async function submitLoginForm(page: Page, login: string, password = PASS
 
 /** A fresh user who is already logged in, via the API instead of the forms, so tests start fast. */
 export async function loginAsNewUser(page: Page) {
+  const { login, token, expiresAt } = await createUser(page)
+  await storeToken(page, token, expiresAt)
+  return login
+}
+
+/**
+ * Like `loginAsNewUser`, for a user who has chosen a time zone and format. The browser takes the token as valid for
+ * good, so the test may move the page's clock. Returns the token, for API calls.
+ */
+export async function loginWithTimeSettings(
+  page: Page,
+  settings: { timeZone: string | null; timeFormat: 'TWENTY_FOUR_HOUR' | 'TWELVE_HOUR' },
+) {
+  const { token } = await createUser(page)
+  const response = await page.request.put('/api/profile/preferences', { headers: bearer(token), data: settings })
+  expect(response.ok()).toBe(true)
+  await storeToken(page, token, '9999-12-31T00:00:00Z')
+  return token
+}
+
+export const bearer = (token: string) => ({ Authorization: `Bearer ${token}` })
+
+async function createUser(page: Page) {
   const login = uniqueLogin()
   const register = await page.request.post('/api/auth/register', { data: { login, password: PASSWORD } })
   expect(register.status()).toBe(201)
   const response = await page.request.post('/api/auth/login', { data: { login, password: PASSWORD } })
   expect(response.ok()).toBe(true)
-  const { token, expiresAt } = await response.json()
-  await storeToken(page, token, expiresAt)
-  return login
+  const { token, expiresAt } = (await response.json()) as { token: string; expiresAt: string }
+  return { login, token, expiresAt }
 }
 
 /** Puts a token in localStorage before any page script runs, as if the user had logged in earlier. */

@@ -13,6 +13,7 @@ import {
   type MeetingFileStatus,
 } from '@/api/meetingFiles'
 import { ConfirmDialog } from '@/lib/ConfirmDialog'
+import { useTimeSettings, type TimeSettings } from '@/lib/timeSettings'
 import { formatContentType, formatDuration, formatFileSize, formatPageCount, formatUploadedAt } from './formatFile'
 import { rejectionReason } from './validateFile'
 
@@ -167,13 +168,14 @@ function FileList({ meetingId }: { meetingId: string }) {
   const { data: files, isPending, error } = useMeetingFiles(meetingId, { poll: true })
   const download = useDownloadMeetingFile(meetingId)
   const remove = useDeleteMeetingFile(meetingId)
+  const { settings } = useTimeSettings()
 
   return (
     <section aria-labelledby={`files-${meetingId}`} className="space-y-2">
       <h3 id={`files-${meetingId}`} className="text-sm font-semibold text-foreground">
         Uploaded files
       </h3>
-      {isPending ? (
+      {isPending || !settings ? (
         <div className="space-y-2" aria-label="Loading files">
           <Skeleton className="h-4 w-3/5 rounded-lg" />
           <Skeleton className="h-4 w-2/5 rounded-lg" />
@@ -194,6 +196,7 @@ function FileList({ meetingId }: { meetingId: string }) {
             <FileRow
               key={f.id}
               file={f}
+              settings={settings}
               downloading={download.isPending && download.variables?.id === f.id}
               onDownload={() => download.mutate(f)}
               deleting={remove.isPending && remove.variables?.id === f.id}
@@ -226,12 +229,14 @@ function FileList({ meetingId }: { meetingId: string }) {
 
 function FileRow({
   file,
+  settings,
   downloading,
   onDownload,
   deleting,
   onDelete,
 }: {
   file: MeetingFile
+  settings: TimeSettings
   downloading: boolean
   onDownload: () => void
   deleting: boolean
@@ -249,7 +254,8 @@ function FileRow({
           {file.name}
         </Link>
         <p className="text-sm text-muted tabular-nums">
-          {formatFileSize(file.size)} · <time dateTime={file.uploadedAt}>{formatUploadedAt(file.uploadedAt)}</time>
+          {formatFileSize(file.size)} ·{' '}
+          <time dateTime={file.uploadedAt}>{formatUploadedAt(file.uploadedAt, settings)}</time>
           {file.kind && ` · ${KIND_LABEL[file.kind]}`}
           {file.status === 'READY' &&
             metadata(file)

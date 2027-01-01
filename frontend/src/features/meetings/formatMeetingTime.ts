@@ -1,21 +1,24 @@
+import { fromAbsolute, toCalendarDate, type CalendarDate } from '@internationalized/date'
 import type { Meeting } from '@/api/meetings'
-import { LOCALE } from '@/app/locale'
+import { defaultTimeSettings, formatDate, formatTime, type TimeSettings } from '@/lib/timeSettings'
 
-const timeFmt = new Intl.DateTimeFormat(LOCALE, { hour: '2-digit', minute: '2-digit' })
-const shortDateFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'short' })
-const weekdayFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'long' })
-const longDateFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long' })
-const longDateWithYearFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric', month: 'long', year: 'numeric' })
+// Days and times here follow the settings passed in. Pass the ones from `useTimeSettings()`: the default is the zone
+// of the device with a 24-hour clock, whatever the account says.
 
-const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate())
+const calendarDay = (instant: Date, { timeZone }: TimeSettings): CalendarDate =>
+  toCalendarDate(fromAbsolute(instant.getTime(), timeZone))
 
-/** Whole calendar days from `now` to `date` in the viewer's time zone: 0 today, 1 tomorrow, -1 yesterday. */
-export function daysFromToday(date: Date, now: Date): number {
-  return Math.round((startOfDay(date).getTime() - startOfDay(now).getTime()) / 86_400_000)
+const startOfDay = (instant: Date, settings: TimeSettings): Date =>
+  calendarDay(instant, settings).toDate(settings.timeZone)
+
+/** Whole calendar days from `now` to `date` in the chosen zone: 0 today, 1 tomorrow, -1 yesterday. */
+export function daysFromToday(date: Date, now: Date, settings: TimeSettings = defaultTimeSettings()): number {
+  // Rounded, because a day on which the clocks change is an hour shorter or longer.
+  return Math.round((startOfDay(date, settings).getTime() - startOfDay(now, settings).getTime()) / 86_400_000)
 }
 
 export interface DayGroup {
-  /** Local midnight of the day the meetings start on. */
+  /** The instant at which the day the meetings start on begins in the chosen zone. */
   day: Date
   meetings: Meeting[]
 }
@@ -28,11 +31,11 @@ export function lastDay(end: Date): Date {
   return new Date(end.getTime() - 1)
 }
 
-/** Groups meetings by the local day they start on, keeping their order. */
-export function groupByDay(meetings: readonly Meeting[]): DayGroup[] {
+/** Groups meetings by the day they start on in the chosen zone, keeping their order. */
+export function groupByDay(meetings: readonly Meeting[], settings: TimeSettings = defaultTimeSettings()): DayGroup[] {
   const groups: DayGroup[] = []
   for (const meeting of meetings) {
-    const day = startOfDay(new Date(meeting.startsAt))
+    const day = startOfDay(new Date(meeting.startsAt), settings)
     const last = groups.at(-1)
     if (last && last.day.getTime() === day.getTime()) last.meetings.push(meeting)
     else groups.push({ day, meetings: [meeting] })
@@ -41,10 +44,22 @@ export function groupByDay(meetings: readonly Meeting[]): DayGroup[] {
 }
 
 /** A day heading: "Today" / "Tomorrow" / "Yesterday" (a meeting still running) / "Monday", with the date ("23 November", plus the year if not this one). */
-export function dayHeading(day: Date, now: Date): { title: string; date: string } {
-  const days = daysFromToday(day, now)
-  const title = days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : days === -1 ? 'Yesterday' : weekdayFmt.format(day)
-  const date = (day.getFullYear() === now.getFullYear() ? longDateFmt : longDateWithYearFmt).format(day)
+export function dayHeading(
+  day: Date,
+  now: Date,
+  settings: TimeSettings = defaultTimeSettings(),
+): { title: string; date: string } {
+  const days = daysFromToday(day, now, settings)
+  const title =
+    days === 0
+      ? 'Today'
+      : days === 1
+        ? 'Tomorrow'
+        : days === -1
+          ? 'Yesterday'
+          : formatDate(day, { weekday: 'long' }, settings)
+  const thisYear = calendarDay(day, settings).year === calendarDay(now, settings).year
+  const date = formatDate(day, { day: 'numeric', month: 'long', year: thisYear ? undefined : 'numeric' }, settings)
   return { title, date }
 }
 
@@ -52,9 +67,14 @@ export function dayHeading(day: Date, now: Date): { title: string; date: string 
  * A meeting's time under its day heading: just the times for a same-day meeting ("19:00–20:00"),
  * and the end date too when it runs past midnight ("23:00 – 22 Nov, 01:00").
  */
-export function formatTimeRange(startsAt: string, endsAt: string): string {
+export function formatTimeRange(
+  startsAt: string,
+  endsAt: string,
+  settings: TimeSettings = defaultTimeSettings(),
+): string {
   const start = new Date(startsAt)
   const end = new Date(endsAt)
-  if (daysFromToday(lastDay(end), start) === 0) return `${timeFmt.format(start)}–${timeFmt.format(end)}`
-  return `${timeFmt.format(start)} – ${shortDateFmt.format(end)}, ${timeFmt.format(end)}`
+  const times = [formatTime(start, settings), formatTime(end, settings)]
+  if (daysFromToday(lastDay(end), start, settings) === 0) return times.join('–')
+  return `${times[0]} – ${formatDate(end, { day: 'numeric', month: 'short' }, settings)}, ${times[1]}`
 }

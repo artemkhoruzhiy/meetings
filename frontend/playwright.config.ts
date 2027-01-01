@@ -16,7 +16,7 @@ export default defineConfig({
   use: {
     baseURL: 'http://localhost:5173',
     trace: 'retain-on-failure',
-    // The app always renders English with a 24-hour clock, whatever the browser's language.
+    // The app always renders English, whatever the browser's language.
     locale: 'en-GB',
   },
   projects: [{ name: 'chromium', use: { ...devices['Desktop Chrome'] } }],

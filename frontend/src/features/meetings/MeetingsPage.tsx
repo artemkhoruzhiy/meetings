@@ -3,16 +3,17 @@ import { Alert, Button, Card, Chip, Skeleton } from '@heroui/react'
 import { useDeleteMeeting, useMeetings, type Meeting } from '@/api/meetings'
 import { upcomingMeetings } from './upcoming'
 import { ConfirmDialog } from '@/lib/ConfirmDialog'
+import { useTimeSettings, type TimeSettings } from '@/lib/timeSettings'
 import { useNow } from '@/lib/useNow'
 import { CreateMeetingForm } from './CreateMeetingForm'
 import { MeetingFilesButton } from './MeetingFilesButton'
 import { dayHeading, formatTimeRange, groupByDay } from './formatMeetingTime'
 
 export function MeetingsPage() {
-  const { data: meetings, isPending, error } = useMeetings()
-  const nowMs = useNow()
-  const now = new Date(nowMs)
-  const groups = meetings ? groupByDay(upcomingMeetings(meetings, nowMs)) : []
+  const { data: meetings, error: meetingsError } = useMeetings()
+  const { settings, error: settingsError } = useTimeSettings()
+  const error = meetingsError ?? settingsError
+  const isPending = !error && !(meetings && settings)
 
   // On narrow screens the form sits below the list, so wait for the list before scrolling to #new-meeting.
   useEffect(() => {
@@ -27,9 +28,7 @@ export function MeetingsPage() {
       <section className="min-w-0 space-y-6">
         <h1 className="text-xl font-semibold">Upcoming meetings</h1>
 
-        {isPending ? (
-          <ScheduleSkeleton />
-        ) : error ? (
+        {error ? (
           <Alert status="danger">
             <Alert.Indicator />
             <Alert.Content>
@@ -37,28 +36,10 @@ export function MeetingsPage() {
               <Alert.Description>{error.message}</Alert.Description>
             </Alert.Content>
           </Alert>
-        ) : groups.length === 0 ? (
-          <p className="text-muted">No upcoming meetings. Use the form to schedule one.</p>
+        ) : meetings && settings ? (
+          <Schedule meetings={meetings} settings={settings} />
         ) : (
-          groups.map(({ day, meetings: dayMeetings }) => {
-            const heading = dayHeading(day, now)
-            const id = `day-${day.getTime()}`
-            return (
-              <section key={id} aria-labelledby={id} className="space-y-2">
-                <h2 id={id} className="flex items-baseline gap-2">
-                  <span className="font-semibold">{heading.title}</span>{' '}
-                  <span className="text-sm text-muted">{heading.date}</span>
-                </h2>
-                <ul className="space-y-2">
-                  {dayMeetings.map((m) => (
-                    <li key={m.id}>
-                      <MeetingRow meeting={m} now={nowMs} />
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )
-          })
+          <ScheduleSkeleton />
         )}
       </section>
       <CreateMeetingForm />
@@ -66,7 +47,35 @@ export function MeetingsPage() {
   )
 }
 
-function MeetingRow({ meeting, now }: { meeting: Meeting; now: number }) {
+/** The meetings that haven't ended, under a heading for each day. */
+function Schedule({ meetings, settings }: { meetings: Meeting[]; settings: TimeSettings }) {
+  const now = useNow()
+  const groups = groupByDay(upcomingMeetings(meetings, now), settings)
+  if (groups.length === 0) {
+    return <p className="text-muted">No upcoming meetings. Use the form to schedule one.</p>
+  }
+  return groups.map(({ day, meetings: dayMeetings }) => {
+    const heading = dayHeading(day, new Date(now), settings)
+    const id = `day-${day.getTime()}`
+    return (
+      <section key={id} aria-labelledby={id} className="space-y-2">
+        <h2 id={id} className="flex items-baseline gap-2">
+          <span className="font-semibold">{heading.title}</span>{' '}
+          <span className="text-sm text-muted">{heading.date}</span>
+        </h2>
+        <ul className="space-y-2">
+          {dayMeetings.map((m) => (
+            <li key={m.id}>
+              <MeetingRow meeting={m} now={now} settings={settings} />
+            </li>
+          ))}
+        </ul>
+      </section>
+    )
+  })
+}
+
+function MeetingRow({ meeting, now, settings }: { meeting: Meeting; now: number; settings: TimeSettings }) {
   const inProgress = new Date(meeting.startsAt).getTime() <= now
   const remove = useDeleteMeeting()
   return (
@@ -82,7 +91,7 @@ function MeetingRow({ meeting, now }: { meeting: Meeting; now: number }) {
             )}
           </div>
           <Card.Description className="tabular-nums">
-            <time dateTime={meeting.startsAt}>{formatTimeRange(meeting.startsAt, meeting.endsAt)}</time>
+            <time dateTime={meeting.startsAt}>{formatTimeRange(meeting.startsAt, meeting.endsAt, settings)}</time>
             {meeting.fileCount > 0 && ` · ${meeting.fileCount} ${meeting.fileCount === 1 ? 'file' : 'files'}`}
             {remove.isPending && ' · Deleting…'}
           </Card.Description>
