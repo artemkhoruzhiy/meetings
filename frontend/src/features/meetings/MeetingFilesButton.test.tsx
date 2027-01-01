@@ -2,8 +2,11 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import type { Meeting } from '@/api/meetings'
 import type { MeetingFile } from '@/api/meetingFiles'
+import { setToken } from '@/api/token'
 import { stubBlobDownload } from '@/test/download'
 import { FakeXhr } from '@/test/fakeXhr'
+import { inAnHour } from '@/test/token'
+import { testUser } from '@/test/user'
 import { MeetingFilesButton } from './MeetingFilesButton'
 
 const meeting: Meeting = {
@@ -326,4 +329,35 @@ describe('processing status and metadata', () => {
       vi.useRealTimers()
     }
   })
+})
+
+test('shows upload times in the zone and format of the account', async () => {
+  setToken('a.b.c', inAnHour())
+  serverFiles = [{ ...stored('f1', 'agenda.pdf'), uploadedAt: '2030-01-15T12:00:00Z' }]
+  fetchMock.mockImplementation(async (url: string) =>
+    Response.json(
+      url.endsWith('/auth/me') ? testUser({ timeZone: 'Asia/Tokyo', timeFormat: 'TWELVE_HOUR' }) : serverFiles,
+    ),
+  )
+  renderButton()
+
+  const dialog = await openDialog()
+
+  expect(await within(dialog).findByText('15 Jan 2030, 9:00 pm')).toBeInTheDocument()
+})
+
+test('shows an error instead of loading forever when the time settings fail to load', async () => {
+  setToken('a.b.c', inAnHour())
+  serverFiles = [stored('f1', 'agenda.pdf')]
+  fetchMock.mockImplementation(async (url: string) =>
+    url.endsWith('/auth/me')
+      ? Response.json({ detail: 'Database is down' }, { status: 500 })
+      : Response.json(serverFiles),
+  )
+  renderButton()
+
+  const dialog = await openDialog()
+
+  expect(await within(dialog).findByText('Database is down')).toBeInTheDocument()
+  expect(within(dialog).queryByLabelText('Loading files')).not.toBeInTheDocument()
 })

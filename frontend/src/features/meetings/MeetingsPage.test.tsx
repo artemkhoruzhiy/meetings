@@ -1,6 +1,10 @@
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import type { User } from '@/api/auth'
 import type { Meeting } from '@/api/meetings'
+import { setToken } from '@/api/token'
+import { inAnHour } from '@/test/token'
+import { testUser } from '@/test/user'
 import { MeetingsPage } from './MeetingsPage'
 
 // Ended meetings are hidden, so pin the clock: fixed dates in the fixtures must stay in the future.
@@ -231,5 +235,73 @@ describe('deleting a meeting', () => {
     expect(alert).toHaveTextContent("Couldn't delete Planning")
     expect(alert).toHaveTextContent('Meeting is locked')
     expect(screen.getByText('Planning')).toBeInTheDocument()
+  })
+})
+
+describe('time settings of the account', () => {
+  const review: Meeting = {
+    id: 'm1',
+    title: 'Review',
+    description: null,
+    startsAt: '2030-01-16T12:00:00Z',
+    endsAt: '2030-01-16T13:30:00Z',
+    createdAt: '2030-01-01T00:00:00Z',
+    fileCount: 0,
+  }
+
+  beforeEach(() => {
+    // 01:05 on 16 January in Tokyo, and still 15 January in UTC and to the west of it.
+    vi.setSystemTime('2030-01-15T16:05:00Z')
+    localStorage.clear()
+    setToken('a.b.c', inAnHour())
+  })
+  afterEach(() => localStorage.clear())
+
+  function renderPage(me: () => Promise<Response>) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => (url.endsWith('/auth/me') ? me() : Promise.resolve(Response.json([review])))),
+    )
+    render(
+      <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
+        <MeetingsPage />
+      </QueryClientProvider>,
+    )
+  }
+
+  test.each([
+    ['TWENTY_FOUR_HOUR', '21:00–22:30'],
+    ['TWELVE_HOUR', '9:00 pm–10:30 pm'],
+  ] satisfies [User['timeFormat'], string][])('apply to days and times (%s)', async (timeFormat, times) => {
+    renderPage(async () => Response.json(testUser({ timeZone: 'Asia/Tokyo', timeFormat })))
+
+    const today = await screen.findByRole('region', { name: 'Today 16 January' })
+    expect(within(today).getByText(times)).toBeInTheDocument()
+  })
+
+  test('no time and no form are shown until the settings have loaded', async () => {
+    let respond!: (response: Response) => void
+    renderPage(() => new Promise((resolve) => (respond = resolve)))
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(2))
+    // Lets the meetings arrive first.
+    await act(() => new Promise((resolve) => setTimeout(resolve, 20)))
+
+    expect(screen.getByLabelText('Loading meetings')).toBeInTheDocument()
+    expect(screen.queryByText('Review')).not.toBeInTheDocument()
+    expect(screen.queryByLabelText(/^Title/)).not.toBeInTheDocument()
+
+    await act(async () => respond(Response.json(testUser({ timeZone: 'Asia/Tokyo' }))))
+
+    expect(await screen.findByText('21:00–22:30')).toBeInTheDocument()
+    expect(screen.getByLabelText(/^Title/)).toBeInTheDocument()
+  })
+
+  test('an error replaces the meetings and the form when the settings fail to load', async () => {
+    renderPage(async () => Response.json({ detail: 'Database is down' }, { status: 500 }))
+
+    expect(await screen.findByText("Couldn't load your time settings")).toBeInTheDocument()
+    expect(screen.getByText('Database is down')).toBeInTheDocument()
+    expect(screen.queryByText('Review')).not.toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: 'New meeting' })).not.toBeInTheDocument()
   })
 })

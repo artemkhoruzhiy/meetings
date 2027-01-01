@@ -16,6 +16,14 @@ test('formats the upload time in local time', () => {
   expect(formatUploadedAt(local.toISOString())).toBe('15 Jan 2030, 09:05')
 })
 
+test('formats the upload time in the chosen zone and format', () => {
+  const iso = '2030-01-15T15:05:00Z'
+  expect(formatUploadedAt(iso, { timeZone: 'Asia/Tokyo', timeFormat: 'TWENTY_FOUR_HOUR' })).toBe('16 Jan 2030, 00:05')
+  expect(formatUploadedAt(iso, { timeZone: 'America/New_York', timeFormat: 'TWELVE_HOUR' })).toBe(
+    '15 Jan 2030, 10:05 am',
+  )
+})
+
 test.each([
   [0, '0 s'],
   [45_000, '45 s'],

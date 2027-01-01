@@ -1,10 +1,12 @@
-import { fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, within } from '@testing-library/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { Layout } from '@/app/Layout'
 import { RequireAuth } from '@/app/RequireAuth'
 import { getToken, setToken } from '@/api/token'
 import type { Meeting } from '@/api/meetings'
+import { inAnHour } from '@/test/token'
+import { testUser } from '@/test/user'
 import { HomePage } from './HomePage'
 import { upcomingMeetings } from '@/features/meetings/upcoming'
 
@@ -152,4 +154,72 @@ test('upcomingMeetings keeps meetings in progress and sorts by start', () => {
   const now = Date.now()
   const result = upcomingMeetings([meeting('later', 3), meeting('ended', -2), meeting('live', -0.5)], now)
   expect(result.map((m) => m.id)).toEqual(['live', 'later'])
+})
+
+describe('time settings of the account', () => {
+  // 01:05 on 16 January in Tokyo, and still 15 January in UTC and to the west of it.
+  beforeEach(() => {
+    vi.useFakeTimers({ now: new Date('2030-01-15T16:05:00Z'), toFake: ['Date'] })
+    setToken('a.b.c', inAnHour())
+  })
+  afterEach(() => vi.useRealTimers())
+
+  const at = (id: string, startsAt: string, endsAt: string): Meeting => ({ ...meeting(id, 0), startsAt, endsAt })
+
+  function stubMe(me: () => Promise<Response>, meetings: Meeting[]) {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) => (url.endsWith('/auth/me') ? me() : Promise.resolve(json(meetings)))),
+    )
+  }
+
+  test('apply to the days, dates and times of the next meetings', async () => {
+    stubMe(
+      async () => json(testUser({ timeZone: 'Asia/Tokyo', timeFormat: 'TWELVE_HOUR' })),
+      [
+        at('a', '2030-01-16T12:00:00Z', '2030-01-16T13:30:00Z'),
+        at('b', '2030-01-16T14:00:00Z', '2030-01-16T16:00:00Z'),
+        at('c', '2030-01-31T15:00:00Z', '2030-01-31T16:00:00Z'),
+      ],
+    )
+    renderHome()
+
+    const items = within(await screen.findByRole('list', { name: 'Next up' })).getAllByRole('listitem')
+    expect(items.map((li) => li.textContent)).toEqual([
+      'Jan16Meeting aToday, 9:00 pm – 10:30 pm',
+      'Jan16Meeting bToday, 11:00 pm – Tomorrow, 1:00 am',
+      // The comma after the weekday depends on the version of ICU.
+      expect.stringMatching(/^Feb1Meeting cFri,? 1 Feb, 12:00 am – 1:00 am$/),
+    ])
+  })
+
+  test('no meeting is listed until the settings have loaded', async () => {
+    let respond!: (response: Response) => void
+    stubMe(
+      () => new Promise((resolve) => (respond = resolve)),
+      [at('a', '2030-01-16T12:00:00Z', '2030-01-16T13:30:00Z')],
+    )
+    renderHome()
+
+    // The number of meetings doesn't depend on the zone.
+    expect(await screen.findByText('1')).toBeInTheDocument()
+    expect(screen.getByRole('list', { name: 'Loading meetings' })).toBeInTheDocument()
+    expect(screen.queryByText('Meeting a')).not.toBeInTheDocument()
+
+    await act(async () => respond(json(testUser({ timeZone: 'Asia/Tokyo' }))))
+
+    expect(await screen.findByText(/21:00/)).toBeInTheDocument()
+  })
+
+  test('an error replaces the meetings when the settings fail to load', async () => {
+    stubMe(
+      async () => json({ detail: 'Database is down' }, 500),
+      [at('a', '2030-01-16T12:00:00Z', '2030-01-16T13:30:00Z')],
+    )
+    renderHome()
+
+    expect(await screen.findByText("Couldn't load your time settings")).toBeInTheDocument()
+    expect(screen.getByText('Database is down')).toBeInTheDocument()
+    expect(screen.queryByText('Meeting a')).not.toBeInTheDocument()
+  })
 })

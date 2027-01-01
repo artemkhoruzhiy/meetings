@@ -2,31 +2,27 @@ import { Link } from 'react-router'
 import { Alert, Card, Skeleton } from '@heroui/react'
 import { buttonVariants } from '@heroui/styles'
 import { useCurrentUser, userName } from '@/api/auth'
-import { LOCALE } from '@/app/locale'
 import { useMeetings, type Meeting } from '@/api/meetings'
-import { daysFromToday, lastDay } from '@/features/meetings/formatMeetingTime'
+import { lastDay, relativeDay } from '@/features/meetings/formatMeetingTime'
 import { upcomingMeetings } from '@/features/meetings/upcoming'
+import { formatDate, formatTime, useTimeSettings, type TimeSettings } from '@/lib/timeSettings'
 import { useNow } from '@/lib/useNow'
 
 const PREVIEW_SIZE = 3
 
-const dayFmt = new Intl.DateTimeFormat(LOCALE, { day: 'numeric' })
-const monthFmt = new Intl.DateTimeFormat(LOCALE, { month: 'short' })
-const dateFmt = new Intl.DateTimeFormat(LOCALE, { weekday: 'short', day: 'numeric', month: 'short' })
-const timeFmt = new Intl.DateTimeFormat(LOCALE, { timeStyle: 'short' })
-
-/** "Today", "Tomorrow" or a short date, in the viewer's time zone. */
-function dayLabel(date: Date, now: number): string {
-  const days = daysFromToday(date, new Date(now))
-  if (days === 0) return 'Today'
-  if (days === 1) return 'Tomorrow'
-  if (days === -1) return 'Yesterday'
-  return dateFmt.format(date)
+/** "Today", "Tomorrow", "Yesterday" or a short date, in the chosen time zone. */
+function dayLabel(date: Date, now: number, settings: TimeSettings): string {
+  return (
+    relativeDay(date, new Date(now), settings) ??
+    formatDate(date, { weekday: 'short', day: 'numeric', month: 'short' }, settings)
+  )
 }
 
 export function HomePage() {
   const { data: user } = useCurrentUser()
-  const { data: meetings, isPending, error } = useMeetings()
+  const { data: meetings, isPending, error: meetingsError } = useMeetings()
+  const { settings, error: settingsError } = useTimeSettings()
+  const error = meetingsError ?? settingsError
   const now = useNow()
   const upcoming = meetings ? upcomingMeetings(meetings, now) : []
 
@@ -56,7 +52,7 @@ export function HomePage() {
         <Alert status="danger">
           <Alert.Indicator />
           <Alert.Content>
-            <Alert.Title>Couldn't load your meetings</Alert.Title>
+            <Alert.Title>Couldn't load your {meetingsError ? 'meetings' : 'time settings'}</Alert.Title>
             <Alert.Description>{error.message}</Alert.Description>
           </Alert.Content>
         </Alert>
@@ -92,7 +88,7 @@ export function HomePage() {
               )}
             </div>
 
-            {isPending ? (
+            {isPending || !settings ? (
               <MeetingListSkeleton />
             ) : upcoming.length === 0 ? (
               <Card className="items-center py-10 text-center">
@@ -106,7 +102,7 @@ export function HomePage() {
               <ul aria-labelledby="next-up" className="space-y-3">
                 {upcoming.slice(0, PREVIEW_SIZE).map((m) => (
                   <li key={m.id}>
-                    <MeetingCard meeting={m} now={now} />
+                    <MeetingCard meeting={m} now={now} settings={settings} />
                   </li>
                 ))}
               </ul>
@@ -118,13 +114,13 @@ export function HomePage() {
   )
 }
 
-function MeetingCard({ meeting, now }: { meeting: Meeting; now: number }) {
+function MeetingCard({ meeting, now, settings }: { meeting: Meeting; now: number; settings: TimeSettings }) {
   const starts = new Date(meeting.startsAt)
   const ends = new Date(meeting.endsAt)
   const inProgress = starts.getTime() <= now
   // A meeting that runs past midnight shows both days: "Today, 23:00 – Tomorrow, 01:00".
-  const startDay = dayLabel(starts, now)
-  const endDay = dayLabel(lastDay(ends), now)
+  const startDay = dayLabel(starts, now, settings)
+  const endDay = dayLabel(lastDay(ends), now, settings)
 
   return (
     <Card className="flex-row items-center gap-4">
@@ -132,8 +128,10 @@ function MeetingCard({ meeting, now }: { meeting: Meeting; now: number }) {
         aria-hidden="true"
         className="flex size-14 shrink-0 flex-col items-center justify-center rounded-xl bg-surface-secondary text-surface-secondary-foreground"
       >
-        <span className="text-xs font-medium uppercase">{monthFmt.format(starts)}</span>
-        <span className="text-xl leading-none font-semibold tabular-nums">{dayFmt.format(starts)}</span>
+        <span className="text-xs font-medium uppercase">{formatDate(starts, { month: 'short' }, settings)}</span>
+        <span className="text-xl leading-none font-semibold tabular-nums">
+          {formatDate(starts, { day: 'numeric' }, settings)}
+        </span>
       </div>
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
@@ -147,10 +145,10 @@ function MeetingCard({ meeting, now }: { meeting: Meeting; now: number }) {
         <Card.Description>
           <time dateTime={meeting.startsAt}>{startDay}</time>
           {', '}
-          {timeFmt.format(starts)} –{' '}
+          {formatTime(starts, settings)} –{' '}
           <time dateTime={meeting.endsAt}>
             {endDay === startDay ? '' : `${endDay}, `}
-            {timeFmt.format(ends)}
+            {formatTime(ends, settings)}
           </time>
         </Card.Description>
       </div>

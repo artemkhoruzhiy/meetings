@@ -1,4 +1,5 @@
 import { LOCALE } from '@/app/locale'
+import { defaultTimeSettings, formatDate, formatTime, type TimeSettings } from '@/lib/timeSettings'
 
 const UNITS = ['byte', 'kilobyte', 'megabyte', 'gigabyte'] as const
 
@@ -21,17 +22,11 @@ export function formatFileSize(bytes: number): string {
   }).format(value)
 }
 
-const uploadedAtFormat = new Intl.DateTimeFormat(LOCALE, {
-  day: 'numeric',
-  month: 'short',
-  year: 'numeric',
-  hour: '2-digit',
-  minute: '2-digit',
-})
-
-/** An upload time in local time: "20 Dec 2026, 14:05". */
-export function formatUploadedAt(iso: string): string {
-  return uploadedAtFormat.format(new Date(iso))
+/** An upload time in the chosen zone and format: "20 Dec 2026, 14:05". Pass the settings from `useTimeSettings()`. */
+export function formatUploadedAt(iso: string, settings: TimeSettings = defaultTimeSettings()): string {
+  const uploadedAt = new Date(iso)
+  const date = formatDate(uploadedAt, { day: 'numeric', month: 'short', year: 'numeric' }, settings)
+  return `${date}, ${formatTime(uploadedAt, settings)}`
 }
 
 /** A recording's length for people: "45 s", "4 min 5 s", "1 h 2 min". Rounded to the second. */

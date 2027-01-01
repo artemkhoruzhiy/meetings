@@ -1,7 +1,11 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react'
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { I18nProvider } from '@heroui/react'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { CalendarDate } from '@internationalized/date'
+import { setToken } from '@/api/token'
 import { LOCALE } from '@/app/locale'
+import { inAnHour } from '@/test/token'
+import { testUser } from '@/test/user'
 import { CreateMeetingForm } from './CreateMeetingForm'
 import { DURATION_OPTIONS, formatDuration, nextSlot, startOptions, toDate } from './meetingTime'
 
@@ -155,4 +159,82 @@ test('a picked start that passes while the form is open is cleared everywhere', 
   fireEvent.click(screen.getByRole('button', { name: 'Create meeting' }))
   expect(await screen.findByText('Pick a start time')).toBeInTheDocument()
   expect(fetchMock).not.toHaveBeenCalled()
+})
+
+describe('with Tokyo and a 12-hour clock chosen in the account', () => {
+  beforeEach(() => {
+    // 01:05 on 16 January in Tokyo, and still 15 January in UTC and to the west of it.
+    vi.setSystemTime('2030-01-15T16:05:00Z')
+    localStorage.clear()
+    setToken('a.b.c', inAnHour())
+  })
+  afterEach(() => localStorage.clear())
+
+  async function renderInTokyo() {
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) =>
+      url.endsWith('/auth/me')
+        ? Response.json(testUser({ timeZone: 'Asia/Tokyo', timeFormat: 'TWELVE_HOUR' }))
+        : Response.json({ id: '1' }, { status: 201 }),
+    )
+    vi.stubGlobal('fetch', fetchMock)
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <I18nProvider locale={LOCALE}>
+          <CreateMeetingForm />
+        </I18nProvider>
+      </QueryClientProvider>,
+    )
+    fireEvent.change(await screen.findByLabelText(/^Title/), { target: { value: 'Planning' } })
+    return async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Create meeting' }))
+      // The form resets once the meeting is created.
+      await waitFor(() => expect(screen.getByLabelText(/^Title/)).toHaveValue(''))
+      const [, init] = fetchMock.mock.calls.find(([, init]) => init?.method === 'POST')!
+      return JSON.parse(init!.body as string)
+    }
+  }
+
+  async function pick(label: RegExp, option: string) {
+    fireEvent.click(trigger(label))
+    fireEvent.click(within(await screen.findByRole('listbox')).getByRole('option', { name: option }))
+  }
+
+  test('10:00 am is saved as 01:00 UTC', async () => {
+    const submit = await renderInTokyo()
+
+    await pick(/Starts/, '10:00 am')
+
+    expect(trigger(/Ends/)).toHaveTextContent('11:00 am')
+    expect(await submit()).toEqual({
+      title: 'Planning',
+      startsAt: '2030-01-16T01:00:00.000Z',
+      endsAt: '2030-01-16T02:00:00.000Z',
+    })
+  })
+
+  test('slots start from the time it is in Tokyo, and the end says when it is on the next day', async () => {
+    await renderInTokyo()
+
+    fireEvent.click(trigger(/Starts/))
+    const options = within(await screen.findByRole('listbox')).getAllByRole('option')
+    expect(options[0]).toHaveTextContent('1:15 am')
+    fireEvent.click(options.at(-4)!)
+
+    expect(trigger(/Starts/)).toHaveTextContent('11:00 pm')
+    expect(trigger(/Ends/)).toHaveTextContent('12:00 am (next day)')
+  })
+
+  test('the calendar takes the 16th as today and the 15th as past', async () => {
+    const submit = await renderInTokyo()
+    await pick(/Starts/, '10:00 am')
+
+    fireEvent.click(screen.getByRole('button', { name: /Open calendar/ }))
+
+    expect(await screen.findByRole('button', { name: /^Today, Wednesday,? 16 January 2030/ })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: /15 January 2030/ })).toHaveAttribute('aria-disabled', 'true')
+    fireEvent.click(screen.getByRole('button', { name: /17 January 2030/ }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument())
+
+    expect(await submit()).toMatchObject({ startsAt: '2030-01-17T01:00:00.000Z', endsAt: '2030-01-17T02:00:00.000Z' })
+  })
 })
