@@ -79,7 +79,6 @@ Edit the existing text so it describes how the project works now; don't add a ch
 
 ## Not yet implemented
 
-- Controls for the time zone and time format. The API stores both settings and the whole frontend follows them, but they can only be changed through the API: the profile page has no fields for them yet.
 - WebSocket authentication. The `/ws` handshake is public and STOMP frames are not checked for a token yet.
 - Roles and sharing. Each meeting belongs to the user who created it and only that user can see it; there are no roles, participants or shared meetings yet.
 - Token refresh, and revoking a single token. Tokens can't be renewed. A password change revokes all tokens of the account, but logging out only discards the token in the browser.

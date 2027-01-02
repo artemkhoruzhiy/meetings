@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
-import { Button, Card, Form, Spinner } from '@heroui/react'
+import { Card, Form } from '@heroui/react'
 import { useChangePassword } from '@/api/profile'
 import { toFormErrors } from '@/lib/formErrors'
 import { MAX_PASSWORD, MIN_PASSWORD, passwordLengthError } from '@/lib/newPassword'
 import { PasswordField } from '@/lib/PasswordField'
+import { SubmitRow } from './SubmitRow'
 
 export function PasswordForm({ login }: { login: string }) {
   const change = useChangePassword()
@@ -78,25 +79,13 @@ export function PasswordForm({ login }: { login: string }) {
             isInvalid={repeated && repeated === newPassword ? false : undefined}
           />
 
-          {errors.form && (
-            <p role="alert" className="text-sm text-danger">
-              {errors.form}
-            </p>
-          )}
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <Button type="submit" className="min-h-11 w-full sm:w-auto" isPending={change.isPending}>
-              {({ isPending }) => (
-                <>
-                  {isPending && <Spinner color="current" size="sm" />}
-                  {isPending ? 'Changing…' : 'Change password'}
-                </>
-              )}
-            </Button>
-            {/* Always mounted, so screen readers announce the message when it appears. */}
-            <p role="status" className="text-sm text-muted">
-              {change.isSuccess && 'Password changed.'}
-            </p>
-          </div>
+          <SubmitRow
+            error={errors.form}
+            isPending={change.isPending}
+            label="Change password"
+            pendingLabel="Changing…"
+            success={change.isSuccess && 'Password changed.'}
+          />
         </Form>
       </Card.Content>
     </Card>

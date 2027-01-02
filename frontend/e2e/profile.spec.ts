@@ -8,7 +8,7 @@ function profileLink(page: Page, name: string) {
 
 async function saveDisplayName(page: Page, name: string) {
   await page.getByLabel(/^Display name/).fill(name)
-  await page.getByRole('button', { name: 'Save' }).click()
+  await page.getByRole('button', { name: 'Save', exact: true }).click()
 }
 
 test.describe('profile page', () => {

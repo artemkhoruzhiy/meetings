@@ -1,22 +1,12 @@
 import { useState, type FormEvent } from 'react'
-import {
-  Alert,
-  Button,
-  Card,
-  Description,
-  FieldError,
-  Form,
-  Input,
-  Label,
-  Skeleton,
-  Spinner,
-  TextField,
-} from '@heroui/react'
+import { Alert, Card, Description, FieldError, Form, Input, Label, Skeleton, TextField } from '@heroui/react'
 import { useCurrentUser, type User } from '@/api/auth'
 import { useUpdateProfile } from '@/api/profile'
 import { toFormErrors } from '@/lib/formErrors'
 import { AvatarEditor } from './AvatarEditor'
 import { PasswordForm } from './PasswordForm'
+import { SubmitRow } from './SubmitRow'
+import { TimeSettingsForm } from './TimeSettingsForm'
 
 export function ProfilePage() {
   const { data: user, error } = useCurrentUser()
@@ -34,6 +24,7 @@ export function ProfilePage() {
               <ProfileForm user={user} />
             </Card.Content>
           </Card>
+          <TimeSettingsForm user={user} />
           <PasswordForm login={user.login} />
         </>
       ) : error ? (
@@ -88,25 +79,13 @@ function ProfileForm({ user }: { user: User }) {
         <FieldError />
       </TextField>
 
-      {errors.form && (
-        <p role="alert" className="text-sm text-danger">
-          {errors.form}
-        </p>
-      )}
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-        <Button type="submit" className="min-h-11 w-full sm:w-auto" isPending={update.isPending}>
-          {({ isPending }) => (
-            <>
-              {isPending && <Spinner color="current" size="sm" />}
-              {isPending ? 'Saving…' : 'Save'}
-            </>
-          )}
-        </Button>
-        {/* Always mounted, so screen readers announce the message when it appears. */}
-        <p role="status" className="text-sm text-muted">
-          {update.isSuccess && 'Display name saved.'}
-        </p>
-      </div>
+      <SubmitRow
+        error={errors.form}
+        isPending={update.isPending}
+        label="Save"
+        pendingLabel="Saving…"
+        success={update.isSuccess && 'Display name saved.'}
+      />
     </Form>
   )
 }
