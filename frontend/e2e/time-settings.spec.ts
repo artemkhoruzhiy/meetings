@@ -1,7 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { bearer, loginWithTimeSettings, submitLoginForm } from './helpers.ts'
 
-// The device is in New York and the account is set to Tokyo, 14 hours ahead.
+// The device is in New York. The accounts are set to Tokyo, 14 hours ahead, or change to or from it.
 test.use({ timezoneId: 'America/New_York' })
 
 // 01:05 on 16 January in Tokyo, while it is still 11:05 on 15 January in New York.
@@ -118,6 +118,19 @@ test('a zone and format chosen in the profile apply at once, and in another brow
   await expect(other.getByRole('button', { name: /Time zone/ })).toContainText('Asia/Tokyo')
   await expect(other.getByRole('radio', { name: /^12-hour/ })).toBeChecked()
   await otherContext.close()
+})
+
+test('a zone is found by its IANA id and by the region it belongs to now', async ({ page }) => {
+  await loginWithTimeSettings(page, { timeZone: null, timeFormat: 'TWENTY_FOUR_HOUR' })
+  await page.goto('/profile')
+  await page.getByRole('button', { name: /Time zone/ }).click()
+  const search = page.getByRole('searchbox', { name: 'Search time zones' })
+
+  await search.fill('America/New_York')
+  await expect(page.getByRole('option')).toHaveText(['Automatic (America/New York)', 'America/New York'])
+  // Chromium lists it as America/Buenos_Aires. Phone keyboards add the space at the end.
+  await search.fill('argentina/buenos ')
+  await expect(page.getByRole('option')).toHaveText(['America/Argentina/Buenos Aires'])
 })
 
 test('"Automatic" is the first zone and brings back the zone of the device', async ({ page }) => {

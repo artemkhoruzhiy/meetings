@@ -149,6 +149,14 @@ test('"Automatic" comes first and is saved as no zone', async () => {
   expect(sentBody(save)).toEqual({ timeZone: null, timeFormat: 'TWELVE_HOUR' })
 })
 
+test.each(['America/Sao_Paulo', 'sao paulo '])('finds a zone when "%s" is typed', (text) => {
+  renderForm(testUser())
+
+  searchZones(text)
+
+  expect(optionNames()).toEqual(['America/Sao Paulo'])
+})
+
 test('says so when no zone matches the search', () => {
   renderForm(testUser())
 

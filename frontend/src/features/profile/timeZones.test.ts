@@ -7,6 +7,13 @@ test('offers zones under the current names of their cities', () => {
   for (const old of ['Europe/Kiev', 'Asia/Calcutta', 'Asia/Saigon', 'America/Godthab']) expect(ids).not.toContain(old)
 })
 
+test('offers zones that have moved into a region under that region', () => {
+  const ids = timeZoneIds(null)
+
+  expect(ids).toEqual(expect.arrayContaining(['America/Argentina/Buenos_Aires', 'America/Indiana/Indianapolis']))
+  for (const old of ['America/Buenos_Aires', 'America/Indianapolis']) expect(ids).not.toContain(old)
+})
+
 test('offers every zone once, in alphabetical order, and UTC', () => {
   const ids = timeZoneIds('Asia/Tokyo')
 

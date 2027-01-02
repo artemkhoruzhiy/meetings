@@ -19,7 +19,7 @@ import { useUpdatePreferences, type UpdatePreferencesRequest } from '@/api/profi
 import { toFormErrors } from '@/lib/formErrors'
 import { defaultTimeSettings } from '@/lib/timeSettings'
 import { SubmitRow } from './SubmitRow'
-import { currentId, timeZoneIds, timeZoneName } from './timeZones'
+import { timeZoneIds, timeZoneName, upToDateZoneId } from './timeZones'
 
 /** Stands for a null `timeZone`, because an option needs a key. */
 const AUTOMATIC = 'automatic'
@@ -38,7 +38,7 @@ export function TimeSettingsForm({ user }: { user: User }) {
   const { contains } = useFilter({ sensitivity: 'base' })
   const zones = useMemo(
     () => [
-      { id: AUTOMATIC, name: `Automatic (${timeZoneName(currentId(defaultTimeSettings().timeZone))})` },
+      { id: AUTOMATIC, name: `Automatic (${timeZoneName(upToDateZoneId(defaultTimeSettings().timeZone))})` },
       ...timeZoneIds(user.timeZone).map((id) => ({ id, name: timeZoneName(id) })),
     ],
     [user.timeZone],
@@ -87,7 +87,8 @@ export function TimeSettingsForm({ user }: { user: User }) {
             <Description>Automatic follows the device you are using.</Description>
             <FieldError />
             <Select.Popover className="flex flex-col overflow-hidden">
-              <Autocomplete.Filter filter={contains}>
+              {/* Also finds an id as it is written in code, and ignores the space that phone keyboards add after a word. */}
+              <Autocomplete.Filter filter={(name, search) => contains(name, timeZoneName(search).trim())}>
                 <SearchField autoFocus aria-label="Search time zones" variant="secondary" className="shrink-0 p-2 pb-1">
                   <SearchField.Group className="h-12 sm:h-10">
                     <SearchField.SearchIcon />
