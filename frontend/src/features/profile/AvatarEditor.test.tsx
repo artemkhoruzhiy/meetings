@@ -317,6 +317,20 @@ test('a removed avatar does not come back while the next one loads', async () =>
   expect(screen.getByText('A')).toBeInTheDocument()
 })
 
+test('without a connection the removal fails instead of waiting for one', async () => {
+  stubPictures({ width: 800, height: 600 })
+  stubApi('first', (method) => (method === 'DELETE' ? Promise.reject(new TypeError('Failed to fetch')) : undefined))
+  renderEditor()
+  await screen.findByRole('img', { name: 'Your avatar' })
+  onlineManager.setOnline(false)
+  onTestFinished(() => onlineManager.setOnline(true))
+
+  fireEvent.click(screen.getByRole('button', { name: 'Remove' }))
+  fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Remove' }))
+
+  expect(await screen.findByText(/Could not reach the server/)).toBeInTheDocument()
+})
+
 test('keeps the avatar when removing it fails', async () => {
   stubPictures({ width: 800, height: 600 })
   stubApi('first', (method) => (method === 'DELETE' ? problem(500, 'Database is down') : undefined))

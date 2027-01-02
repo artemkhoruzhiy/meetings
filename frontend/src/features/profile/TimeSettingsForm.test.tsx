@@ -96,7 +96,10 @@ test.each([
   expect(zoneButton()).toHaveTextContent('America/Sao Paulo')
 })
 
-test('does not cache the user after they have logged out during the save', async () => {
+test.each([
+  ['nobody else has logged in', undefined],
+  ['another user has logged in', testUser({ id: 'u2', login: 'bob' })],
+])('does not cache the user after they have logged out during the save, when %s', async (_, next) => {
   let respond!: (response: Response) => void
   stubSave(() => new Promise((resolve) => (respond = resolve)))
   const client = renderForm(testUser())
@@ -105,10 +108,29 @@ test('does not cache the user after they have logged out during the save', async
 
   act(() => clearToken())
   client.removeQueries()
+  if (next) client.setQueryData(authKeys.me, next)
   await act(async () => respond(json(testUser({ timeZone: 'Asia/Tokyo' }))))
 
   await waitFor(() => expect(client.isMutating()).toBe(0))
-  expect(client.getQueryData(authKeys.me)).toBeUndefined()
+  expect(client.getQueryData(authKeys.me)).toEqual(next)
+})
+
+test('applies the settings even if a password change replaces the token during the save', async () => {
+  const saved = testUser({ timeZone: 'Asia/Tokyo' })
+  let respond!: (response: Response) => void
+  // Loading the user again fails, so the app has only what the save returns.
+  stubSave(() => new Promise((resolve) => (respond = resolve)))
+  const client = renderForm(testUser())
+  pickZone('Asia/Tokyo')
+  submit()
+  expect(await screen.findByText('Saving…')).toBeInTheDocument()
+
+  act(() => setToken('d.e.f', inAnHour()))
+  await act(async () => respond(json(saved)))
+
+  expect(await screen.findByText('Time settings saved.')).toBeInTheDocument()
+  expect(client.getQueryData(authKeys.me)).toEqual(saved)
+  expect(zoneButton()).toHaveTextContent('Asia/Tokyo')
 })
 
 test('"Automatic" comes first and is saved as no zone', async () => {

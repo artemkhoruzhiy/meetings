@@ -25,9 +25,16 @@ export const profileKeys = {
   avatar: (avatarId: string | null) => ['profile', 'avatar', avatarId] as const,
 }
 
+/**
+ * For every change to the profile: without a connection it fails at once. By default it would wait for one, with its form
+ * locked, and be made later with nobody there to see it.
+ */
+const failOffline = { networkMode: 'always' } as const
+
 export function useUpdateProfile() {
   const queryClient = useQueryClient()
   return useMutation({
+    ...failOffline,
     mutationFn: (body: UpdateProfileRequest) => api<User>('/profile', { method: 'PUT', body: JSON.stringify(body) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.me }),
   })
@@ -37,15 +44,13 @@ export function useUpdateProfile() {
 export function useUpdatePreferences() {
   const queryClient = useQueryClient()
   return useMutation({
-    // Without a connection, fail at once. By default the form would stay locked until there is one.
-    networkMode: 'always',
-    mutationFn: async (body: UpdatePreferencesRequest) => {
-      const sentToken = getToken()
-      const saved = await api<User>('/profile/preferences', { method: 'PUT', body: JSON.stringify(body) })
-      // Doesn't wait for the refetch, which may fail. Not if the user has logged out meanwhile.
-      if (getToken() === sentToken) queryClient.setQueryData(authKeys.me, saved)
-    },
-    onSuccess: () => {
+    ...failOffline,
+    mutationFn: (body: UpdatePreferencesRequest) =>
+      api<User>('/profile/preferences', { method: 'PUT', body: JSON.stringify(body) }),
+    onSuccess: (saved) => {
+      // Doesn't wait for the refetch, which may fail. Only replaces the same user: after a logout during the save there is
+      // none, or the next one.
+      queryClient.setQueryData<User>(authKeys.me, (cached) => (cached?.id === saved.id ? saved : cached))
       void queryClient.invalidateQueries({ queryKey: authKeys.me })
     },
   })
@@ -57,8 +62,7 @@ export function useUpdatePreferences() {
  */
 export function useChangePassword() {
   return useMutation({
-    // Without a connection, fail at once. By default the password would change later, with nobody there to see it.
-    networkMode: 'always',
+    ...failOffline,
     mutationFn: async (body: ChangePasswordRequest) => {
       const sentToken = getToken()
       const renewed = await api<TokenResponse>('/profile/password', { method: 'PUT', body: JSON.stringify(body) })
@@ -101,8 +105,7 @@ function toDataUrl(blob: Blob): Promise<string> {
 export function useUploadAvatar() {
   const queryClient = useQueryClient()
   return useMutation({
-    // Without a connection, fail at once. By default the mutation would wait for it, and the crop dialog with it.
-    networkMode: 'always',
+    ...failOffline,
     mutationFn: async (picture: Promise<Blob>) => {
       const form = new FormData()
       form.append('file', await picture, 'avatar.png')
@@ -116,6 +119,7 @@ export function useUploadAvatar() {
 export function useRemoveAvatar() {
   const queryClient = useQueryClient()
   return useMutation({
+    ...failOffline,
     mutationFn: () => api<void>('/profile/avatar', { method: 'DELETE' }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: authKeys.me }),
   })

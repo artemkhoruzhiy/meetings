@@ -1,5 +1,6 @@
+import { onTestFinished } from 'vitest'
 import { fireEvent, render, screen, waitFor } from '@testing-library/react'
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { onlineManager, QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { setToken } from '@/api/token'
 import { inAnHour } from '@/test/token'
 import { testUser } from '@/test/user'
@@ -94,6 +95,21 @@ test('shows other failures for the whole form', async () => {
   save()
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Database is down')
+})
+
+test('without a connection the save fails instead of locking the form', async () => {
+  stubApi(() => {
+    throw new TypeError('Failed to fetch')
+  })
+  renderPage()
+  await nameField()
+  onlineManager.setOnline(false)
+  onTestFinished(() => onlineManager.setOnline(true))
+
+  save()
+
+  expect(await screen.findByRole('alert')).toHaveTextContent('Could not reach the server')
+  expect(await nameField()).not.toHaveAttribute('readonly')
 })
 
 test('shows an error when the profile fails to load', async () => {
